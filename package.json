@@ -1,0 +1,19 @@
+{
+  "name": "coding-mentor-bot",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@9.0.0",
+  "scripts": {
+    "dev:frontend": "pnpm --filter frontend dev",
+    "dev:backend": "cd backend && uvicorn main:app --reload --port 8000",
+    "dev": "concurrently \"pnpm run dev:frontend\" \"pnpm run dev:backend\"",
+    "docker:up": "docker-compose up -d",
+    "docker:down": "docker-compose down",
+    "docker:logs": "docker-compose logs -f",
+    "db:migrate": "cd backend && alembic upgrade head",
+    "db:seed": "cd backend && python -m scripts.seed"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}

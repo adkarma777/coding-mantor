@@ -1,0 +1,39 @@
+# Environments
+.env
+.env.*
+!.env.example
+.env.local
+
+# Node
+node_modules/
+dist/
+build/
+.npm
+.yarn
+.pnpm-store/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+env/
+.venv/
+.pytest_cache/
+htmlcov/
+.coverage
+.tox/
+
+# OS/System
+.DS_Store
+Thumbs.db
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Project specific
+backend/venv/
+backend/.pytest_cache/
