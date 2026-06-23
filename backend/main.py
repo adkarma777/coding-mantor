@@ -1,5 +1,5 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, HTTPException, Depends
+from fastapi import FastAPI, HTTPException, Depends, Body
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from typing import Optional
@@ -15,14 +15,18 @@ from services.session_service import (
     update_session_messages,
     update_session_context,
     delete_session,
+    escalate_hint_level,
+    set_hint_level,
+    should_summarize,
+    update_session_summary,
 )
 from auth import get_current_user_id
-from llm_router import get_mentor_response, get_mentor_response_stream
+from llm_router import get_mentor_response, get_mentor_response_stream, summarize_conversation
 from contest import parse_contest_input, fetch_leetcode_contest, fetch_codeforces_contest, build_contest_context
 from youtube_search import search_for_problem
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from schemas import ContestLookupRequest, ContestResponse, ChatRequest, ChatResponse, SessionResponse
+from schemas import ContestLookupRequest, ContestResponse, ChatRequest, ChatResponse, SessionResponse, HintLevelRequest, HintLevelResponse
 
 
 @asynccontextmanager
@@ -65,6 +69,20 @@ async def contest_lookup(req: ContestLookupRequest):
     return data
 
 
+# ── Helper: extract focused problem title from session + problem_number
+def get_focused_problem(session, problem_number) -> str:
+    """Returns 'Q3: Maximum Subarray Sum' or '' if not found."""
+    if not session.contest_data or not problem_number:
+        return ""
+    problems = session.contest_data.get("problems", [])
+    target = next(
+        (p for p in problems if str(p.get("number", "")) == str(problem_number)), None
+    )
+    if target:
+        return f"Q{target['number']}: {target['title']}"
+    return ""
+
+
 @app.post("/api/chat", response_model=ChatResponse)
 async def chat(
     req: ChatRequest,
@@ -86,19 +104,34 @@ async def chat(
                 await update_session_context(
                     db, session,
                     build_contest_context(contest_data, req.problem_number),
-                    contest_data
+                    contest_data.model_dump() if not isinstance(contest_data, dict) else contest_data
                 )
+
+    if req.escalate_hint:
+        await escalate_hint_level(db, session)
+
+    # ── FIX 2: Extract focused problem AFTER contest context is updated
+    focused_problem = get_focused_problem(session, req.problem_number)
 
     messages = session.messages
     messages.append({"role": "user", "content": req.message})
 
     result = get_mentor_response(
         conversation=messages,
-        contest_context=session.contest_context
+        contest_context=session.contest_context,
+        hint_level=session.hint_level,
+        focused_problem=focused_problem,   # ── PASS IT
+        summary=session.summary,           # ── PASS prior summary if any
     )
 
     messages.append({"role": "assistant", "content": result["reply"]})
     await update_session_messages(db, session, messages)
+
+    # ── Summarize every 10 messages so future prompts stay small
+    if should_summarize(messages):
+        new_summary = await summarize_conversation(messages)
+        if new_summary:
+            await update_session_summary(db, session, new_summary)
 
     videos = []
     if session.contest_data and req.problem_number:
@@ -115,6 +148,7 @@ async def chat(
         "model": result["model"],
         "videos": videos,
         "contest_context_loaded": bool(session.contest_context),
+        "hint_level": session.hint_level,
     }
 
 
@@ -142,15 +176,26 @@ async def chat_stream(
                     contest_data.model_dump() if not isinstance(contest_data, dict) else contest_data
                 )
 
+    if req.escalate_hint:
+        await escalate_hint_level(db, session)
+
+    # ── FIX 2: Extract focused problem AFTER contest context is updated
+    focused_problem = get_focused_problem(session, req.problem_number)
+
     messages = session.messages
     messages.append({"role": "user", "content": req.message})
+    current_hint_level = session.hint_level
+    current_summary = session.summary
 
     async def generate():
         full_reply = ""
         final_model = "none"
         async for chunk_data in get_mentor_response_stream(
             conversation=messages,
-            contest_context=session.contest_context
+            contest_context=session.contest_context,
+            hint_level=current_hint_level,
+            focused_problem=focused_problem,   # ── PASS IT
+            summary=current_summary,           # ── PASS prior summary if any
         ):
             full_reply += chunk_data["chunk"]
             final_model = chunk_data["model"]
@@ -158,6 +203,12 @@ async def chat_stream(
 
         messages.append({"role": "assistant", "content": full_reply})
         await update_session_messages(db, session, messages)
+
+        # ── Summarize every 10 messages so future prompts stay small
+        if should_summarize(messages):
+            new_summary = await summarize_conversation(messages)
+            if new_summary:
+                await update_session_summary(db, session, new_summary)
 
         videos = []
         if session.contest_data and req.problem_number:
@@ -169,7 +220,7 @@ async def chat_stream(
                 contest_name = session.contest_data.get("contest", "")
                 videos = await search_for_problem(target["title"], contest_name)
 
-        yield f"data: {json.dumps({'chunk': '', 'model': final_model, 'done': True, 'videos': videos, 'contest_context_loaded': bool(session.contest_context)})}\n\n"
+        yield f"data: {json.dumps({'chunk': '', 'model': final_model, 'done': True, 'videos': videos, 'contest_context_loaded': bool(session.contest_context), 'hint_level': current_hint_level})}\n\n"
 
     return StreamingResponse(generate(), media_type="text/event-stream")
 
@@ -183,10 +234,11 @@ async def get_session(
     user = await get_or_create_user(db, user_id)
     session = await get_session_by_key(db, session_id)
     if not session or session.user_id != user.id:
-        return {"conversation": [], "contest_context": ""}
+        return {"conversation": [], "contest_context": "", "hint_level": 1}
     return {
         "conversation": session.messages,
         "contest_data": session.contest_data,
+        "hint_level": session.hint_level,
     }
 
 
@@ -203,6 +255,24 @@ async def clear_session(
     return {"cleared": True}
 
 
+@app.post("/api/session/{session_id}/hint-level", response_model=HintLevelResponse)
+async def bump_hint_level(
+    session_id: str,
+    body: dict | None = Body(default=None),
+    db: AsyncSession = Depends(get_db),
+    user_id: str = Depends(get_current_user_id),
+):
+    user = await get_or_create_user(db, user_id)
+    session = await get_session_by_key(db, session_id)
+    if not session or session.user_id != user.id:
+        raise HTTPException(404, "Session not found")
+    if body and "level" in body:
+        await set_hint_level(db, session, int(body["level"]))
+    else:
+        await escalate_hint_level(db, session)
+    return {"hint_level": session.hint_level}
+
+
 @app.get("/api/sessions")
 async def list_sessions(
     db: AsyncSession = Depends(get_db),
@@ -217,6 +287,7 @@ async def list_sessions(
             "messages": s.messages,
             "contest_context": s.contest_context,
             "contest_data": s.contest_data,
+            "hint_level": s.hint_level,
             "created_at": s.created_at.isoformat(),
             "updated_at": s.updated_at.isoformat(),
         }

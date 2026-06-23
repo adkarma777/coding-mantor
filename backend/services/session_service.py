@@ -89,6 +89,39 @@ async def update_session_context(
     return session
 
 
+MAX_HINT_LEVEL = 3
+
+
+async def escalate_hint_level(db: AsyncSession, session: Session) -> Session:
+    """Bump hint_level by one, capped at MAX_HINT_LEVEL."""
+    if session.hint_level < MAX_HINT_LEVEL:
+        session.hint_level = session.hint_level + 1
+        await db.flush()
+    return session
+
+
+async def set_hint_level(db: AsyncSession, session: Session, level: int) -> Session:
+    """Set hint_level directly, clamped to [1, MAX_HINT_LEVEL]."""
+    session.hint_level = max(1, min(MAX_HINT_LEVEL, level))
+    await db.flush()
+    return session
+
+
+SUMMARIZE_EVERY = 10  # messages
+
+
+def should_summarize(messages: list) -> bool:
+    """True every 10 messages — caller is responsible for actually summarizing."""
+    return len(messages) > 0 and len(messages) % SUMMARIZE_EVERY == 0
+
+
+async def update_session_summary(db: AsyncSession, session: Session, summary: str) -> Session:
+    """Store generated conversation summary."""
+    session.summary = summary
+    await db.flush()
+    return session
+
+
 async def delete_session(db: AsyncSession, session_key: str) -> bool:
     """Delete a session."""
     result = await db.execute(

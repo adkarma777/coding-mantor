@@ -1,6 +1,10 @@
 import axios from 'axios'
 
-const api = axios.create({ baseURL: 'http://localhost:8000' })
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+
+const api = axios.create({ baseURL: API_URL })
+
+export { API_URL }
 
 export const setAuthToken = (token) => {
   if (token) {
@@ -18,7 +22,7 @@ export const sendMessage = (payload) =>
 
 export const sendMessageStream = (payload, onChunk) => {
   const token = api.defaults.headers.common['Authorization']
-  return fetch('http://localhost:8000/api/chat/stream', {
+  return fetch(`${API_URL}/api/chat/stream`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -60,3 +64,6 @@ export const clearSession = (session_id) =>
 
 export const listSessions = () =>
   api.get('/api/sessions').then(r => r.data)
+
+export const escalateHintLevel = (session_id) =>
+  api.post(`/api/session/${session_id}/hint-level`, {}).then(r => r.data)

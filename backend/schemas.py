@@ -10,6 +10,8 @@ class ProblemSchema(BaseModel):
     url: str
     slug: Optional[str] = None
     editorial_url: Optional[str] = None
+    content: Optional[str] = None
+    example_testcases: Optional[str] = None
 
 
 class ContestResponse(BaseModel):
@@ -28,7 +30,8 @@ class ChatRequest(BaseModel):
     session_id: str
     message: str
     contest_input: Optional[str] = None
-    problem_number: Optional[int] = None
+    problem_number: Optional[str] = None
+    escalate_hint: bool = False
 
 
 class ChatResponse(BaseModel):
@@ -36,6 +39,15 @@ class ChatResponse(BaseModel):
     model: str
     videos: List[Dict[str, Any]] = []
     contest_context_loaded: bool = False
+    hint_level: int = 1
+
+
+class HintLevelRequest(BaseModel):
+    level: int
+
+
+class HintLevelResponse(BaseModel):
+    hint_level: int
 
 
 class SessionResponse(BaseModel):

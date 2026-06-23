@@ -1,0 +1,61 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Commands
+
+Common dev workflow uses `dev.sh` (starts Postgres + Redis via Docker, runs migrations, then launches backend + frontend):
+
+```bash
+./dev.sh
+```
+
+Root `package.json` scripts (pnpm workspace):
+
+- `pnpm dev` — run frontend + backend concurrently
+- `pnpm dev:frontend` / `pnpm dev:backend`
+- `pnpm docker:up` / `pnpm docker:down` / `pnpm docker:logs`
+- `pnpm db:migrate` — `alembic upgrade head` in `backend/`
+- `pnpm db:seed` — `python -m scripts.seed` in `backend/`
+
+Backend (FastAPI, async SQLAlchemy):
+
+- `cd backend && ./venv/bin/uvicorn main:app --reload --port 8000`
+- Create migration: `cd backend && alembic revision --autogenerate -m "msg"`
+- Apply: `alembic upgrade head`
+
+Frontend (Vite + React):
+
+- `cd frontend && npm run dev` (port 5173)
+- Lint: `npm run lint` (eslint config in `eslint.config.js`)
+
+There is no test suite configured in this repo.
+
+## Architecture
+
+**Stack:** FastAPI backend + React/Vite frontend, PostgreSQL (async via `asyncpg`), Redis cache, Clerk auth. LLM is multi-provider with automatic fallback.
+
+**Backend layout (`backend/`):**
+
+- `main.py` — FastAPI app, all HTTP routes. Two chat endpoints: `/api/chat` (non-stream JSON) and `/api/chat/stream` (SSE `text/event-stream`). Session endpoints persist conversations.
+- `llm_router.py` — Provider fallback chain: **Claude Sonnet 4.6 → Gemini 2.5 Flash → GPT-4o-mini**. Exposes both blocking (`get_mentor_response`) and streaming (`get_mentor_response_stream`) versions. The Socratic system prompt lives here — it is load-bearing for the product (mentor must never give full solutions).
+- `contest.py` — Parses user input like `"LC 435"` or `"CF 950"`, then fetches via LeetCode GraphQL or Codeforces REST. `build_contest_context` produces the string injected into LLM context.
+- `youtube_search.py` — Curated YouTube Data API v3 search for problem walkthroughs.
+- `database.py` — Async SQLAlchemy engine + session factory; lazily-initialized Redis client. `Base` declarative class lives here.
+- `models.py` — `User`, `Session` ORM models. A `Session` row stores the full message history (JSON), the rendered `contest_context` string, and the raw `contest_data` dict.
+- `services/session_service.py` — All DB mutations for users/sessions. Routes should call these rather than touching the ORM directly.
+- `auth.py` — Clerk JWT validation; `get_current_user_id` is the FastAPI dependency used by all session-scoped routes.
+- `cache.py` — Redis helpers for caching contest fetches.
+- `config.py` — Pydantic `Settings` (reads `backend/.env`).
+- `alembic/` — Migrations. `database_url` in `config.py` must be the async URL (`postgresql+asyncpg://...`); alembic env handles the sync/async split.
+
+**Chat request flow:** route resolves user → gets or creates `Session` → optionally re-fetches contest data when `contest_input` provided → appends user message → calls `llm_router` → persists assistant reply → (if `problem_number` set) runs `youtube_search.search_for_problem` and returns videos alongside reply.
+
+**Frontend (`frontend/src/`):** `App.jsx` is the chat shell, `api/client.js` wraps axios calls, components in `components/` (`MessageBubble`, `ContestCard`, `VideoCards`). Auth uses Clerk via `auth/`. Tailwind + shadcn-style components (see `components.json`).
+
+## Key constraints
+
+- The Socratic persona in `llm_router.py` is product-critical — the mentor asks questions and gives hints, never the full solution. Do not weaken this prompt when editing the router.
+- `database_url` is async (`asyncpg`); never switch routes to sync SQLAlchemy sessions.
+- All session-scoped routes go through `get_current_user_id` (Clerk). The user is auto-created on first hit via `get_or_create_user`.
+- `GEMINI_API_KEY` is the only strictly required LLM key (per `dev.sh`); Anthropic and OpenAI are optional but extend the fallback chain.

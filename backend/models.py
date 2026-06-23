@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import String, Text, DateTime, func, ForeignKey, Index
+from sqlalchemy import String, Text, DateTime, Integer, func, ForeignKey, Index
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 import uuid
@@ -27,6 +27,8 @@ class Session(Base):
     messages: Mapped[list] = mapped_column(JSONB, default=list, nullable=False)
     contest_context: Mapped[str] = mapped_column(Text, default="", nullable=False)
     contest_data: Mapped[dict] = mapped_column(JSONB, default=dict, nullable=True)
+    hint_level: Mapped[int] = mapped_column(Integer, default=1, nullable=False, server_default="1")
+    summary: Mapped[str] = mapped_column(Text, default="", nullable=False, server_default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 

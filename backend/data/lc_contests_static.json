@@ -1,0 +1,6 @@
+{
+  "_meta": {
+    "description": "Static fallback cache for LeetCode contests. Used only when both leetcode.com/graphql and alfa-leetcode-api are unreachable. Entries are keyed by `{type}-contest-{number}` and conform to ContestResponse.model_dump().",
+    "schema_version": 1
+  }
+}
