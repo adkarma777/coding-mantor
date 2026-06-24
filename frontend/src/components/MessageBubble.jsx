@@ -7,17 +7,27 @@ import { Bot, User } from 'lucide-react'
 
 export default function MessageBubble({ msg }) {
   const isUser = msg.role === 'user'
-  return (
-    <div className={`flex gap-3 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}>
-      <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 mt-1
-        ${isUser ? 'bg-indigo-600' : 'bg-gray-700'}`}>
-        {isUser ? <User size={14} /> : <Bot size={14} className="text-indigo-400" />}
+
+  if (isUser) {
+    return (
+      <div className="flex justify-end msg-appear">
+        <div className="user-msg px-5 py-3 text-sm text-gray-200 leading-relaxed max-w-[75%]">
+          {msg.content}
+        </div>
       </div>
-      <div className={`max-w-[80%] ${isUser ? 'items-end' : 'items-start'} flex flex-col gap-1`}>
-        <div className={`rounded-2xl px-4 py-2.5 text-sm leading-relaxed
-          ${isUser
-            ? 'bg-indigo-600 text-white rounded-tr-sm'
-            : 'bg-gray-800 text-gray-100 rounded-tl-sm border border-gray-700'}`}>
+    )
+  }
+
+  return (
+    <div className="flex gap-4 items-start msg-appear">
+      <div
+        className="w-8 h-8 rounded-full flex-shrink-0 mt-0.5 flex items-center justify-center"
+        style={{ background: 'linear-gradient(135deg,#8ab4f8,#c084fc)' }}
+      >
+        <Bot size={14} className="text-white" />
+      </div>
+      <div className="flex-1 pt-1 min-w-0">
+        <div className="text-sm leading-relaxed text-gray-200 prose prose-invert prose-sm max-w-none" style={{ background: 'none', border: 'none' }}>
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
             components={{
@@ -29,7 +39,7 @@ export default function MessageBubble({ msg }) {
                     {String(children).replace(/\n$/, '')}
                   </SyntaxHighlighter>
                 ) : (
-                  <code className="bg-gray-700 px-1 py-0.5 rounded text-xs font-mono" {...props}>
+                  <code className="bg-white/8 px-1.5 py-0.5 rounded text-xs font-mono text-blue-200" {...props}>
                     {children}
                   </code>
                 )
@@ -43,27 +53,27 @@ export default function MessageBubble({ msg }) {
               h3: ({ children }) => <h3 className="text-sm font-semibold mt-2 mb-1">{children}</h3>,
               a: ({ children, href }) => (
                 <a href={href} target="_blank" rel="noopener noreferrer"
-                  className="text-indigo-400 hover:text-indigo-300 underline">{children}</a>
+                  className="text-blue-400 hover:text-blue-300 underline">{children}</a>
               ),
               blockquote: ({ children }) => (
-                <blockquote className="border-l-2 border-gray-600 pl-3 my-2 text-gray-300 italic">
+                <blockquote className="border-l-2 border-white/20 pl-3 my-2 text-gray-400 italic">
                   {children}
                 </blockquote>
               ),
               table: ({ children }) => (
                 <div className="overflow-x-auto my-2">
-                  <table className="min-w-full text-xs border border-gray-700 rounded">{children}</table>
+                  <table className="min-w-full text-xs border border-white/10 rounded">{children}</table>
                 </div>
               ),
-              th: ({ children }) => <th className="border border-gray-700 px-2 py-1 bg-gray-800 text-left">{children}</th>,
-              td: ({ children }) => <td className="border border-gray-700 px-2 py-1">{children}</td>,
+              th: ({ children }) => <th className="border border-white/10 px-2 py-1 bg-white/5 text-left">{children}</th>,
+              td: ({ children }) => <td className="border border-white/10 px-2 py-1">{children}</td>,
             }}>
             {msg.content}
           </ReactMarkdown>
         </div>
         {msg.videos && <VideoCards videos={msg.videos} />}
         {msg.model && (
-          <span className="text-xs text-gray-600 px-1">{msg.model}</span>
+          <span className="text-[10px] text-gray-700 mt-2 block">{msg.model}</span>
         )}
       </div>
     </div>

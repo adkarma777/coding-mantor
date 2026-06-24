@@ -1,4 +1,5 @@
 import asyncio
+import datetime
 import html
 import httpx
 import json
@@ -267,6 +268,70 @@ async def fetch_codeforces_contest(round_number: int) -> ContestResponse:
     )
     await set_cached_contest("codeforces", round_number, result.model_dump())
     return result
+
+
+DAILY_QUESTION_QUERY = """
+query questionOfToday {
+  activeDailyCodingChallengeQuestion {
+    date
+    link
+    question {
+      title
+      titleSlug
+      difficulty
+      topicTags { name }
+      acRate
+    }
+  }
+}
+"""
+
+
+async def fetch_daily_question() -> dict:
+    async with httpx.AsyncClient(timeout=10) as client:
+        try:
+            resp = await client.post(
+                LEETCODE_GRAPHQL,
+                json={"query": DAILY_QUESTION_QUERY},
+                headers={
+                    "Content-Type": "application/json",
+                    "Referer": "https://leetcode.com",
+                    "User-Agent": (
+                        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+                        "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+                    ),
+                }
+            )
+            data = resp.json()
+        except Exception as e:
+            return {"error": f"Failed to fetch daily question: {e}"}
+
+    daily = data.get("data", {}).get("activeDailyCodingChallengeQuestion")
+    if not daily:
+        return {"error": "Daily question not found"}
+
+    q = daily["question"]
+    return {
+        "date": daily["date"],
+        "platform": "LeetCode",
+        "contest": "Daily Challenge",
+        "problem": {
+            "number": 1,
+            "title": q["title"],
+            "slug": q["titleSlug"],
+            "difficulty": q["difficulty"],
+            "tags": [t["name"] for t in q.get("topicTags", [])],
+            "url": f"https://leetcode.com{daily['link']}",
+        }
+    }
+
+
+def seconds_until_midnight_utc() -> int:
+    now = datetime.datetime.utcnow()
+    midnight = (now + datetime.timedelta(days=1)).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    return max(int((midnight - now).total_seconds()), 60)
 
 
 MAX_STATEMENT_CHARS = 500

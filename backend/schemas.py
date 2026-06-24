@@ -32,6 +32,7 @@ class ChatRequest(BaseModel):
     contest_input: Optional[str] = None
     problem_number: Optional[str] = None
     escalate_hint: bool = False
+    mode: str = "socratic"  # "socratic" | "explain"
 
 
 class ChatResponse(BaseModel):
@@ -58,3 +59,29 @@ class SessionResponse(BaseModel):
     contest_data: Optional[Dict[str, Any]]
     created_at: str
     updated_at: str
+
+
+class ResourcesRequest(BaseModel):
+    platform: str
+    contest_id: str
+    problem_number: str
+    problem_title: str
+    problem_slug: str
+    contest_name: str = ""
+    tags: List[str] = []
+
+
+class VideoItem(BaseModel):
+    title: str
+    channel: str
+    thumbnail: str
+    url: str
+    video_id: str
+
+
+class ResourcesResponse(BaseModel):
+    solution_videos: List[VideoItem]
+    concept_videos: List[VideoItem]
+    editorial_url: str
+    problem_url: str
+    cached: bool = False

@@ -3,6 +3,8 @@ import { Toaster, toast } from 'react-hot-toast'
 import { Send, Search, Trash2, Bot, Loader2, ChevronUp, Menu, X } from 'lucide-react'
 import MessageBubble from './components/MessageBubble'
 import ContestCard from './components/ContestCard'
+import DailyCard from './components/DailyCard'
+import ResourcesPanel from './components/ResourcesPanel'
 import { sendMessage, sendMessageStream, lookupContest, clearSession, setAuthToken, getSession, listSessions, escalateHintLevel } from './api/client'
 import { SignedIn, SignedOut, SignInButton, UserButton } from '@clerk/clerk-react'
 import { useAuthContext } from './auth/AuthProvider'
@@ -22,11 +24,35 @@ export default function App() {
   const [loading, setLoading] = useState(false)
   const [contestLoading, setContestLoading] = useState(false)
   const [hintLevel, setHintLevel] = useState(1)
+  const [mode, setMode] = useState('socratic')
   const [currentSessionId, setCurrentSessionId] = useState('session_' + Math.random().toString(36).slice(2, 9))
   const [sessionsList, setSessionsList] = useState([])
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [sidebarWidth, setSidebarWidth] = useState(208) // 52 * 4px = 208px
   const bottomRef = useRef(null)
   const textareaRef = useRef(null)
+  const isResizing = useRef(false)
+
+  const handleResizeStart = (e) => {
+    isResizing.current = true
+    document.body.style.cursor = 'col-resize'
+    document.body.style.userSelect = 'none'
+
+    const onMove = (e) => {
+      if (!isResizing.current) return
+      const newWidth = Math.min(400, Math.max(160, e.clientX))
+      setSidebarWidth(newWidth)
+    }
+    const onUp = () => {
+      isResizing.current = false
+      document.body.style.cursor = ''
+      document.body.style.userSelect = ''
+      window.removeEventListener('mousemove', onMove)
+      window.removeEventListener('mouseup', onUp)
+    }
+    window.addEventListener('mousemove', onMove)
+    window.addEventListener('mouseup', onUp)
+  }
 
   const { isSignedIn, getToken, isLoaded } = useAuthContext()
 
@@ -128,6 +154,7 @@ export default function App() {
         contest_input: contestInput || undefined,
         // ── FIX 2: Always send problem_number on every message, not just first
         problem_number: selectedProblem?.number || undefined,
+        mode: mode,
       }, (chunkData) => {
         if (isFirstChunk) {
           setLoading(false)
@@ -199,6 +226,27 @@ export default function App() {
     }
   }
 
+  const handleLoadDailyProblem = (daily) => {
+    const fakeContestData = {
+      platform: 'LeetCode',
+      contest: 'Daily Challenge',
+      problems: [daily.problem],
+    }
+
+    setContestInput('daily')
+    setContestData(fakeContestData)
+    setSelectedProblem(daily.problem)
+    setHintLevel(1)
+
+    const welcomeMsg = {
+      role: 'assistant',
+      content: `Got it — today's daily challenge is **${daily.problem.title}** (${daily.problem.difficulty}).\n\nWhat have you tried so far, or where are you getting stuck?`
+    }
+    setMessages([welcomeMsg])
+
+    toast.success("Daily problem loaded — let's go!")
+  }
+
   const handleKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
@@ -215,28 +263,32 @@ export default function App() {
   const hintStyle = hintColors[hintLevel] || hintColors[1]
 
   return (
-    <div className="flex h-screen bg-gray-950 text-gray-100 overflow-hidden">
+    <div className="flex h-screen overflow-hidden gemini-bg text-gray-100">
       <Toaster position="top-right" toastOptions={{
         style: { background: '#1f2937', color: '#f3f4f6', border: '1px solid #374151' }
       }} />
 
       <SignedOut>
-        <div className="flex h-screen w-full items-center justify-center bg-gray-950">
-          <div className="text-center space-y-6 max-w-md w-full bg-gray-900 p-8 rounded-2xl border border-gray-800 shadow-2xl">
-            <div className="mx-auto w-16 h-16 bg-indigo-900/50 rounded-full flex items-center justify-center mb-4">
-              <Bot size={32} className="text-indigo-400" />
-            </div>
-            <h1 className="text-3xl font-bold text-gray-100">Coding Mentor Bot</h1>
-            <p className="text-gray-400">Sign in to sync your sessions and get personalized Socratic help with your competitive programming problems.</p>
+        <div className="flex h-screen w-full items-center justify-center gemini-bg">
+          <div className="text-center max-w-lg mx-auto px-6">
+            <h1 className="text-5xl font-semibold mb-4 tracking-tight">
+              <span className="welcome-gradient">Hello, coder.</span>
+            </h1>
+            <p className="text-gray-500 text-lg mb-10">
+              Your Socratic mentor for competitive programming.
+            </p>
             {isLoaded ? (
               <SignInButton mode="modal">
-                <button className="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-medium transition-colors shadow-lg shadow-indigo-900/20">
-                  Sign In to Continue
+                <button
+                  className="px-8 py-3 rounded-full text-sm font-medium text-white transition-all hover:opacity-90"
+                  style={{ background: 'linear-gradient(135deg,#8ab4f8,#c084fc)' }}
+                >
+                  Get started
                 </button>
               </SignInButton>
             ) : (
               <div className="flex justify-center p-4">
-                <Loader2 className="animate-spin text-indigo-500" />
+                <Loader2 className="animate-spin text-blue-400" />
               </div>
             )}
           </div>
@@ -244,7 +296,7 @@ export default function App() {
       </SignedOut>
 
       <SignedIn>
-        <div className="flex h-screen bg-gray-950 text-gray-100 overflow-hidden w-full">
+        <div className="flex h-screen text-gray-100 overflow-hidden w-full">
 
           {/* Mobile backdrop */}
           {sidebarOpen && (
@@ -254,21 +306,30 @@ export default function App() {
             />
           )}
 
-          {/* Sidebar — drawer on mobile, static on md+ */}
-          <aside className={`
-            fixed md:static inset-y-0 left-0 z-40
-            w-72 border-r border-gray-800 flex flex-col bg-gray-900 flex-shrink-0
-            transform transition-transform duration-200 ease-out
-            ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0
-          `}>
-            <div className="p-4 border-b border-gray-800 flex-1 overflow-y-auto scrollbar-hide">
-              <div className="flex items-center justify-between mb-4">
-                <div className="flex items-center gap-2">
-                  <Bot size={20} className="text-indigo-400" />
-                  <span className="font-semibold text-gray-100">Coding Mentor</span>
+          {/* Sidebar */}
+          <aside
+            className={`
+              fixed md:static inset-y-0 left-0 z-40
+              sidebar-gemini flex flex-col flex-shrink-0 py-4 relative
+              transform transition-transform duration-200 ease-out
+              ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0
+            `}
+            style={{ width: sidebarWidth }}
+          >
+            {/* Header */}
+            <div className="px-4 mb-6">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3 px-2">
+                  <div
+                    className="w-8 h-8 rounded-full flex items-center justify-center"
+                    style={{ background: 'linear-gradient(135deg, #8ab4f8, #c084fc)' }}
+                  >
+                    <Bot size={15} className="text-white" />
+                  </div>
+                  <span className="font-medium text-gray-200 text-sm">Coding Mentor</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <UserButton afterSignOutUrl="/" appearance={{ elements: { userButtonAvatarBox: "w-8 h-8 rounded-full border border-gray-700" } }} />
+                  <UserButton afterSignOutUrl="/" appearance={{ elements: { userButtonAvatarBox: "w-8 h-8 rounded-full" } }} />
                   <button
                     onClick={() => setSidebarOpen(false)}
                     className="md:hidden p-1.5 text-gray-400 hover:text-gray-200"
@@ -278,20 +339,65 @@ export default function App() {
                   </button>
                 </div>
               </div>
+            </div>
 
-              <p className="text-xs text-gray-500 mb-2 uppercase tracking-wide">Contest</p>
-              <div className="flex gap-2 mb-3">
-                <input
-                  value={contestInput}
-                  onChange={e => setContestInput(e.target.value)}
-                  onKeyDown={e => e.key === 'Enter' && handleContestLookup()}
-                  placeholder="LC 435 or CF 950"
-                  className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm placeholder-gray-500 focus:outline-none focus:border-indigo-500 transition-colors"
-                />
-                <button onClick={handleContestLookup} disabled={contestLoading}
-                  className="p-2 bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors disabled:opacity-50">
-                  {contestLoading ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />}
-                </button>
+            {/* Scrollable content */}
+            <div className="flex-1 overflow-y-auto scrollbar-hide px-4">
+              {/* Mode toggle */}
+              <div className="mb-4">
+                <p className="text-[10px] font-medium text-gray-600 uppercase tracking-widest mb-2 px-2">Mode</p>
+                <div className="flex rounded-xl overflow-hidden" style={{ background: 'rgba(255,255,255,0.05)' }}>
+                  <button
+                    onClick={() => setMode('socratic')}
+                    className={`flex-1 py-2 text-xs font-medium transition-all ${mode === 'socratic' ? 'text-white rounded-xl' : 'text-gray-500 hover:text-gray-300'}`}
+                    style={mode === 'socratic' ? { background: 'linear-gradient(135deg,#8ab4f8,#c084fc)' } : {}}
+                  >
+                    🧠 Mentor
+                  </button>
+                  <button
+                    onClick={() => setMode('explain')}
+                    className={`flex-1 py-2 text-xs font-medium transition-all ${mode === 'explain' ? 'text-white rounded-xl' : 'text-gray-500 hover:text-gray-300'}`}
+                    style={mode === 'explain' ? { background: 'linear-gradient(135deg,#fbbf24,#f59e0b)' } : {}}
+                  >
+                    💬 Explain
+                  </button>
+                </div>
+                {mode === 'explain' && (
+                  <p className="text-[10px] text-amber-400/80 mt-1.5 px-1">Direct explanations — concepts and code allowed</p>
+                )}
+                {mode === 'socratic' && (
+                  <p className="text-[10px] text-blue-400/80 mt-1.5 px-1">Guides you to the answer — no spoilers</p>
+                )}
+              </div>
+
+              {/* Daily problem */}
+              <div className="mb-4">
+                <p className="text-[10px] font-medium text-gray-600 uppercase tracking-widest mb-2 px-2">Daily</p>
+                <DailyCard onLoadProblem={handleLoadDailyProblem} authReady={isSignedIn} />
+              </div>
+
+              {/* Contest */}
+              <div className="mb-2">
+                <p className="text-[10px] font-medium text-gray-600 uppercase tracking-widest mb-2 px-2">Contest</p>
+                <div className="flex gap-2">
+                  <input
+                    value={contestInput}
+                    onChange={e => setContestInput(e.target.value)}
+                    onKeyDown={e => e.key === 'Enter' && handleContestLookup()}
+                    placeholder="LC 435 or CF 950"
+                    className="flex-1 bg-white/5 rounded-xl px-3 py-2 text-sm placeholder-gray-600 focus:outline-none border border-transparent focus:border-white/10 transition-all"
+                  />
+                  <button
+                    onClick={handleContestLookup}
+                    disabled={contestLoading}
+                    className="p-2 rounded-xl transition-all disabled:opacity-40"
+                    style={{ background: 'linear-gradient(135deg, #8ab4f8, #c084fc)' }}
+                  >
+                    {contestLoading
+                      ? <Loader2 size={14} className="animate-spin text-white" />
+                      : <Search size={14} className="text-white" />}
+                  </button>
+                </div>
               </div>
 
               <ContestCard data={contestData} selectedProblem={selectedProblem}
@@ -300,10 +406,11 @@ export default function App() {
                   setHintLevel(1)
                   toast.success('Focusing on Q' + p.number + ': ' + p.title)
                 }} />
+              <ResourcesPanel problem={selectedProblem} contestData={contestData} />
 
-              {/* ── FIX 3: Hint level display + escalation button */}
+              {/* Hint level */}
               {selectedProblem && (
-                <div className={`mt-3 px-3 py-2.5 rounded-lg border ${hintStyle.bg} ${hintStyle.border}`}>
+                <div className={`mt-3 px-3 py-2.5 rounded-xl border ${hintStyle.bg} ${hintStyle.border}`}>
                   <div className="flex items-center justify-between mb-1">
                     <p className="text-xs text-gray-400">Hint level</p>
                     <span className={`text-xs font-medium ${hintStyle.text}`}>{hintLevel} / 3</span>
@@ -312,7 +419,7 @@ export default function App() {
                   {hintLevel < 3 && (
                     <button
                       onClick={handleEscalateHint}
-                      className="w-full flex items-center justify-center gap-1.5 text-xs py-1.5 rounded-md border border-gray-600 text-gray-400 hover:text-gray-200 hover:border-gray-500 transition-colors"
+                      className="w-full flex items-center justify-center gap-1.5 text-xs py-1.5 rounded-lg border border-white/10 text-gray-400 hover:text-gray-200 hover:border-white/20 transition-all"
                     >
                       <ChevronUp size={12} />
                       I'm really stuck — give more
@@ -325,9 +432,9 @@ export default function App() {
               )}
 
               {/* Recent sessions */}
-              <div className="mt-5 pt-4 border-t border-gray-800">
-                <p className="text-xs text-gray-500 mb-2 uppercase tracking-wide">Recent Sessions</p>
-                <div className="space-y-1">
+              <div className="mt-4">
+                <p className="text-[10px] font-medium text-gray-600 uppercase tracking-widest mb-2 px-2">Recent</p>
+                <div className="space-y-0.5">
                   {sessionsList.map(s => {
                     const title = s.messages?.length > 1
                       ? s.messages[1].content.slice(0, 30) + '...'
@@ -337,7 +444,7 @@ export default function App() {
                       <button
                         key={s.session_key}
                         onClick={() => handleSelectSession(s.session_key)}
-                        className={`w-full text-left px-3 py-2 text-sm rounded-lg truncate transition-colors ${isActive ? 'bg-indigo-900/50 text-indigo-300' : 'text-gray-400 hover:bg-gray-800 hover:text-gray-200'}`}
+                        className={`nav-item w-full text-left px-3 py-2.5 text-xs truncate transition-all ${isActive ? 'active' : 'text-gray-400'}`}
                       >
                         {title}
                       </button>
@@ -348,24 +455,39 @@ export default function App() {
             </div>
 
             {/* Bottom bar */}
-            <div className="p-4 border-t border-gray-800 bg-gray-900 flex-shrink-0">
+            <div className="px-4 mt-auto pt-4">
               {selectedProblem && (
-                <div className="mb-3 px-3 py-2 bg-indigo-900/40 border border-indigo-700/50 rounded-lg">
-                  <p className="text-xs text-indigo-400">Focused on:</p>
-                  <p className="text-sm text-gray-200 truncate">Q{selectedProblem.number}: {selectedProblem.title}</p>
+                <div
+                  className="px-3 py-2.5 rounded-xl mb-3"
+                  style={{ background: 'rgba(138,180,248,0.08)' }}
+                >
+                  <p className="text-[10px] text-blue-400/70 font-medium mb-0.5">Focused</p>
+                  <p className="text-xs text-gray-300 truncate">Q{selectedProblem.number}: {selectedProblem.title}</p>
                 </div>
               )}
-              <button onClick={handleClear}
-                className="flex items-center gap-2 text-sm text-gray-500 hover:text-gray-300 transition-colors">
-                <Trash2 size={14} /> Clear session
+              <button
+                onClick={handleClear}
+                className="nav-item w-full flex items-center gap-2 px-3 py-2 text-xs text-gray-500 hover:text-gray-300"
+              >
+                <Trash2 size={13} /> Clear session
               </button>
+            </div>
+
+            {/* Resize handle */}
+            <div
+              onMouseDown={handleResizeStart}
+              className="absolute top-0 right-0 h-full w-1 cursor-col-resize group"
+              style={{ background: 'transparent' }}
+            >
+              <div className="h-full w-px mx-auto opacity-0 group-hover:opacity-100 transition-opacity"
+                   style={{ background: 'rgba(138,180,248,0.3)' }} />
             </div>
           </aside>
 
           {/* Main chat */}
-          <main className="flex-1 flex flex-col overflow-hidden w-full">
-            {/* Mobile header with hamburger */}
-            <div className="md:hidden flex items-center gap-3 border-b border-gray-800 bg-gray-900 px-4 py-3">
+          <main className="flex-1 flex flex-col overflow-hidden gemini-bg">
+            {/* Mobile header */}
+            <div className="md:hidden flex items-center gap-3 border-b border-white/5 px-4 py-3" style={{ background: '#1c1c1f' }}>
               <button
                 onClick={() => setSidebarOpen(true)}
                 className="p-1.5 text-gray-300 hover:text-white"
@@ -374,54 +496,76 @@ export default function App() {
                 <Menu size={20} />
               </button>
               <div className="flex items-center gap-2">
-                <Bot size={18} className="text-indigo-400" />
-                <span className="font-semibold text-gray-100 text-sm">Coding Mentor</span>
+                <Bot size={18} className="text-blue-400" />
+                <span className="font-medium text-gray-100 text-sm">Coding Mentor</span>
               </div>
             </div>
-            <div className="flex-1 overflow-y-auto px-4 md:px-6 py-6 space-y-5 scrollbar-hide">
-              {messages.map((msg, i) => (
-                <MessageBubble key={i} msg={msg} />
-              ))}
-              {loading && (
-                <div className="flex gap-3">
-                  <div className="w-8 h-8 rounded-full bg-gray-700 flex items-center justify-center flex-shrink-0">
-                    <Bot size={14} className="text-indigo-400" />
-                  </div>
-                  <div className="bg-gray-800 border border-gray-700 rounded-2xl rounded-tl-sm px-4 py-3">
-                    <div className="flex gap-1 items-center h-4">
-                      {[0, 1, 2].map(i => (
-                        <div key={i} className="w-1.5 h-1.5 bg-indigo-400 rounded-full animate-bounce"
-                          style={{ animationDelay: i * 150 + 'ms' }} />
+
+            {/* Message list — centered */}
+            <div className="flex-1 overflow-y-auto scrollbar-hide py-8">
+              <div className="max-w-3xl mx-auto px-6 space-y-8">
+                {messages.map((msg, i) => (
+                  <MessageBubble key={i} msg={msg} />
+                ))}
+                {loading && (
+                  <div className="flex gap-3 items-center msg-appear">
+                    <div
+                      className="w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center"
+                      style={{ background: 'linear-gradient(135deg,#8ab4f8,#c084fc)' }}
+                    >
+                      <Bot size={14} className="text-white" />
+                    </div>
+                    <div
+                      className="flex gap-1.5 items-center px-4 py-2.5 rounded-2xl"
+                      style={{ background: 'rgba(255,255,255,0.06)' }}
+                    >
+                      {[0, 1, 2].map(j => (
+                        <div
+                          key={j}
+                          className="w-2 h-2 rounded-full animate-bounce"
+                          style={{ background: '#8ab4f8', animationDelay: `${j * 180}ms` }}
+                        />
                       ))}
                     </div>
                   </div>
-                </div>
-              )}
-              <div ref={bottomRef} />
+                )}
+                <div ref={bottomRef} />
+              </div>
             </div>
 
-            <div className="border-t border-gray-800 p-4 bg-gray-900">
-              <div className="flex gap-3 items-end">
-                <textarea
-                  ref={textareaRef}
-                  value={input}
-                  onChange={e => setInput(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  placeholder="Tell me what you tried, where you got stuck..."
-                  rows={1}
-                  className="flex-1 bg-gray-800 border border-gray-700 rounded-xl px-4 py-3 text-sm placeholder-gray-500 focus:outline-none focus:border-indigo-500 resize-none transition-colors leading-relaxed"
-                  style={{ minHeight: '44px', maxHeight: '120px' }}
-                  onInput={e => {
-                    e.target.style.height = 'auto'
-                    e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px'
-                  }}
-                />
-                <button onClick={handleSend} disabled={!input.trim() || loading}
-                  className="p-3 bg-indigo-600 hover:bg-indigo-700 rounded-xl transition-colors disabled:opacity-40 disabled:cursor-not-allowed flex-shrink-0">
-                  <Send size={16} />
-                </button>
+            {/* Floating pill input — centered */}
+            <div className="pb-6 pt-2 px-6">
+              <div className="max-w-3xl mx-auto">
+                <div className="input-pill flex gap-3 items-end px-5 py-3.5">
+                  <textarea
+                    ref={textareaRef}
+                    value={input}
+                    onChange={e => setInput(e.target.value)}
+                    onKeyDown={handleKeyDown}
+                    placeholder={mode === 'explain'
+                      ? "Ask me to explain any concept..."
+                      : "Tell me what you tried, where you got stuck..."}
+                    rows={1}
+                    className="flex-1 bg-transparent text-sm placeholder-gray-600 focus:outline-none resize-none leading-relaxed text-gray-200"
+                    style={{ minHeight: '24px', maxHeight: '120px' }}
+                    onInput={e => {
+                      e.target.style.height = 'auto'
+                      e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px'
+                    }}
+                  />
+                  <button
+                    onClick={handleSend}
+                    disabled={!input.trim() || loading}
+                    className="flex-shrink-0 w-9 h-9 rounded-full flex items-center justify-center transition-all disabled:opacity-30"
+                    style={{ background: 'linear-gradient(135deg,#8ab4f8,#c084fc)' }}
+                  >
+                    <Send size={15} className="text-white" />
+                  </button>
+                </div>
+                <p className="text-[10px] text-gray-700 text-center mt-2 tracking-wide">
+                  Enter to send · Shift+Enter for newline
+                </p>
               </div>
-              <p className="text-xs text-gray-600 mt-2 text-center">Enter to send · Shift+Enter for newline</p>
             </div>
           </main>
         </div>

@@ -58,3 +58,27 @@ async def search_youtube(query: str, max_results: int = 3) -> list[dict]:
 async def search_for_problem(problem_title: str, contest_name: str = "") -> list[dict]:
     query = f"{problem_title} {contest_name} solution explanation".strip()
     return await search_youtube(query)
+
+
+async def get_problem_resources(
+    problem_title: str,
+    problem_slug: str,
+    contest_name: str = "",
+    tags: list[str] = []
+) -> dict:
+    import asyncio
+
+    solution_query = f"{problem_title} {contest_name} solution"
+    concept_query = f"{tags[0]} technique explained" if tags else f"{problem_title} approach"
+
+    solution_videos, concept_videos = await asyncio.gather(
+        search_youtube(solution_query, max_results=2),
+        search_youtube(concept_query, max_results=2),
+    )
+
+    return {
+        "solution_videos": solution_videos,
+        "concept_videos": concept_videos,
+        "editorial_url": f"https://leetcode.com/problems/{problem_slug}/editorial/",
+        "problem_url": f"https://leetcode.com/problems/{problem_slug}/",
+    }

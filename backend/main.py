@@ -22,11 +22,12 @@ from services.session_service import (
 )
 from auth import get_current_user_id
 from llm_router import get_mentor_response, get_mentor_response_stream, summarize_conversation
-from contest import parse_contest_input, fetch_leetcode_contest, fetch_codeforces_contest, build_contest_context
-from youtube_search import search_for_problem
+from contest import parse_contest_input, fetch_leetcode_contest, fetch_codeforces_contest, build_contest_context, fetch_daily_question, seconds_until_midnight_utc
+from youtube_search import search_for_problem, get_problem_resources
+from cache import get_resources_cache, set_resources_cache, get_daily_cache, set_daily_cache
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from schemas import ContestLookupRequest, ContestResponse, ChatRequest, ChatResponse, SessionResponse, HintLevelRequest, HintLevelResponse
+from schemas import ContestLookupRequest, ContestResponse, ChatRequest, ChatResponse, SessionResponse, HintLevelRequest, HintLevelResponse, ResourcesRequest, ResourcesResponse
 
 
 @asynccontextmanager
@@ -67,6 +68,43 @@ async def contest_lookup(req: ContestLookupRequest):
         raise HTTPException(404, data["error"])
 
     return data
+
+
+@app.get("/api/daily")
+async def get_daily_question():
+    cached = await get_daily_cache()
+    if cached:
+        return {**cached, "cached": True}
+
+    data = await fetch_daily_question()
+    if "error" in data:
+        raise HTTPException(404, data["error"])
+
+    ttl = seconds_until_midnight_utc()
+    await set_daily_cache(data, ttl)
+
+    return {**data, "cached": False}
+
+
+@app.post("/api/resources", response_model=ResourcesResponse)
+async def fetch_resources(
+    req: ResourcesRequest,
+    user_id: str = Depends(get_current_user_id)
+):
+    cached = await get_resources_cache(req.platform, req.contest_id, req.problem_number)
+    if cached:
+        return {**cached, "cached": True}
+
+    resources = await get_problem_resources(
+        problem_title=req.problem_title,
+        problem_slug=req.problem_slug,
+        contest_name=req.contest_name,
+        tags=req.tags,
+    )
+
+    await set_resources_cache(req.platform, req.contest_id, req.problem_number, resources)
+
+    return {**resources, "cached": False}
 
 
 # ── Helper: extract focused problem title from session + problem_number
@@ -122,6 +160,7 @@ async def chat(
         hint_level=session.hint_level,
         focused_problem=focused_problem,   # ── PASS IT
         summary=session.summary,           # ── PASS prior summary if any
+        mode=req.mode,
     )
 
     messages.append({"role": "assistant", "content": result["reply"]})
@@ -196,6 +235,7 @@ async def chat_stream(
             hint_level=current_hint_level,
             focused_problem=focused_problem,   # ── PASS IT
             summary=current_summary,           # ── PASS prior summary if any
+            mode=req.mode,
         ):
             full_reply += chunk_data["chunk"]
             final_model = chunk_data["model"]

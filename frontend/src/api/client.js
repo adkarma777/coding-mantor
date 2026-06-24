@@ -67,3 +67,9 @@ export const listSessions = () =>
 
 export const escalateHintLevel = (session_id) =>
   api.post(`/api/session/${session_id}/hint-level`, {}).then(r => r.data)
+
+export const fetchResources = (payload) =>
+  api.post('/api/resources', payload).then(r => r.data)
+
+export const fetchDailyQuestion = () =>
+  api.get('/api/daily').then(r => r.data)

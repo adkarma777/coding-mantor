@@ -67,7 +67,22 @@ HINT_LEVEL_RULES = {
 }
 
 
-def build_system_prompt(hint_level: int = 1) -> str:
+EXPLAIN_SYSTEM_PROMPT = (
+    "You are a clear, concise DSA and competitive programming tutor. "
+    "The user needs a concept or problem explained directly before they can attempt it themselves. "
+    "Rules: "
+    "1. Explain clearly in plain English first — no jargon without definition. "
+    "2. Always follow the explanation with a short example (use the actual contest problem if context is available). "
+    "3. You MAY show code in explain mode — but keep it minimal, annotated, and focused on the concept. "
+    "4. After explaining, end with: 'Want to try solving it yourself now? I can switch to mentor mode and guide you.' "
+    "5. Keep total response under 150 words. Dense and clear beats long and thorough. "
+    "6. Never explain the full solution end-to-end. Explain the concept or the stuck point only."
+)
+
+
+def build_system_prompt(hint_level: int = 1, mode: str = "socratic") -> str:
+    if mode == "explain":
+        return EXPLAIN_SYSTEM_PROMPT
     level = hint_level if hint_level in HINT_LEVEL_RULES else 1
     return f"{SOCRATIC_BASE}\n\n{HINT_LEVEL_RULES[level]}"
 
@@ -208,14 +223,15 @@ async def stream_with_sonnet(
     contest_context: str = "",
     hint_level: int = 1,
     focused_problem: str = "",
-    summary: str = ""
+    summary: str = "",
+    mode: str = "socratic",
 ) -> AsyncGenerator[str, None]:
     client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
     messages = build_messages(conversation, contest_context, focused_problem, summary)
     async with client.messages.stream(
         model="claude-sonnet-4-6",
         max_tokens=512,
-        system=build_system_prompt(hint_level),
+        system=build_system_prompt(hint_level, mode),
         messages=messages
     ) as stream:
         async for text in stream.text_stream:
@@ -227,10 +243,11 @@ async def stream_with_gpt(
     contest_context: str = "",
     hint_level: int = 1,
     focused_problem: str = "",
-    summary: str = ""
+    summary: str = "",
+    mode: str = "socratic",
 ) -> AsyncGenerator[str, None]:
     client = openai.AsyncOpenAI(api_key=settings.openai_api_key)
-    msgs = [{"role": "system", "content": build_system_prompt(hint_level)}]
+    msgs = [{"role": "system", "content": build_system_prompt(hint_level, mode)}]
     msgs += build_messages(conversation, contest_context, focused_problem, summary)
     stream = await client.chat.completions.create(
         model="gpt-4o-mini",
@@ -248,7 +265,8 @@ async def stream_with_gemini(
     contest_context: str = "",
     hint_level: int = 1,
     focused_problem: str = "",
-    summary: str = ""
+    summary: str = "",
+    mode: str = "socratic",
 ) -> AsyncGenerator[str, None]:
     client = genai.Client(api_key=settings.gemini_api_key)
     messages = build_messages(conversation, contest_context, focused_problem, summary)
@@ -262,7 +280,7 @@ async def stream_with_gemini(
         model="gemini-2.5-flash",
         contents=contents,
         config=types.GenerateContentConfig(
-            system_instruction=build_system_prompt(hint_level),
+            system_instruction=build_system_prompt(hint_level, mode),
             max_output_tokens=512,
         )
     )
@@ -276,14 +294,15 @@ def chat_with_sonnet(
     contest_context: str = "",
     hint_level: int = 1,
     focused_problem: str = "",
-    summary: str = ""
+    summary: str = "",
+    mode: str = "socratic",
 ) -> str:
     client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
     messages = build_messages(conversation, contest_context, focused_problem, summary)
     response = client.messages.create(
         model="claude-sonnet-4-6",
         max_tokens=512,
-        system=build_system_prompt(hint_level),
+        system=build_system_prompt(hint_level, mode),
         messages=messages
     )
     return response.content[0].text
@@ -294,10 +313,11 @@ def chat_with_gpt(
     contest_context: str = "",
     hint_level: int = 1,
     focused_problem: str = "",
-    summary: str = ""
+    summary: str = "",
+    mode: str = "socratic",
 ) -> str:
     client = openai.OpenAI(api_key=settings.openai_api_key)
-    msgs = [{"role": "system", "content": build_system_prompt(hint_level)}]
+    msgs = [{"role": "system", "content": build_system_prompt(hint_level, mode)}]
     msgs += build_messages(conversation, contest_context, focused_problem, summary)
     response = client.chat.completions.create(
         model="gpt-4o-mini",
@@ -312,7 +332,8 @@ def chat_with_gemini(
     contest_context: str = "",
     hint_level: int = 1,
     focused_problem: str = "",
-    summary: str = ""
+    summary: str = "",
+    mode: str = "socratic",
 ) -> str:
     client = genai.Client(api_key=settings.gemini_api_key)
     messages = build_messages(conversation, contest_context, focused_problem, summary)
@@ -326,7 +347,7 @@ def chat_with_gemini(
         model="gemini-2.5-flash",
         contents=contents,
         config=types.GenerateContentConfig(
-            system_instruction=build_system_prompt(hint_level),
+            system_instruction=build_system_prompt(hint_level, mode),
             max_output_tokens=512,
         )
     )
@@ -339,25 +360,26 @@ def get_mentor_response(
     hint_level: int = 1,
     focused_problem: str = "",
     summary: str = "",
+    mode: str = "socratic",
 ) -> dict:
-    """Try Sonnet 4.6 → Gemini 2.5 Flash → GPT-4o-mini."""
-    if settings.anthropic_api_key:
-        try:
-            reply = chat_with_sonnet(conversation, contest_context, hint_level, focused_problem, summary)
-            return {"reply": reply, "model": "claude-sonnet-4-6"}
-        except Exception as e:
-            print(f"Sonnet failed: {e}, falling back to Gemini...")
-
+    """Try Gemini 2.5 Flash → Sonnet 4.6 → GPT-4o-mini."""
     if settings.gemini_api_key:
         try:
-            reply = chat_with_gemini(conversation, contest_context, hint_level, focused_problem, summary)
+            reply = chat_with_gemini(conversation, contest_context, hint_level, focused_problem, summary, mode)
             return {"reply": reply, "model": "gemini-2.5-flash"}
         except Exception as e:
-            print(f"Gemini failed: {e}, falling back to GPT...")
+            print(f"Gemini failed: {e}, falling back to Sonnet...")
+
+    if settings.anthropic_api_key:
+        try:
+            reply = chat_with_sonnet(conversation, contest_context, hint_level, focused_problem, summary, mode)
+            return {"reply": reply, "model": "claude-sonnet-4-6"}
+        except Exception as e:
+            print(f"Sonnet failed: {e}, falling back to GPT...")
 
     if settings.openai_api_key:
         try:
-            reply = chat_with_gpt(conversation, contest_context, hint_level, focused_problem, summary)
+            reply = chat_with_gpt(conversation, contest_context, hint_level, focused_problem, summary, mode)
             return {"reply": reply, "model": "gpt-4o-mini"}
         except Exception as e:
             print(f"GPT also failed: {e}")
@@ -374,29 +396,30 @@ async def get_mentor_response_stream(
     hint_level: int = 1,
     focused_problem: str = "",
     summary: str = "",
+    mode: str = "socratic",
 ) -> AsyncGenerator[dict, None]:
-    """Stream mentor response: Sonnet → Gemini → GPT fallback."""
-    if settings.anthropic_api_key:
-        try:
-            async for chunk in stream_with_sonnet(conversation, contest_context, hint_level, focused_problem, summary):
-                yield {"chunk": chunk, "model": "claude-sonnet-4-6", "done": False}
-            yield {"chunk": "", "model": "claude-sonnet-4-6", "done": True}
-            return
-        except Exception as e:
-            print(f"Sonnet streaming failed: {e}, falling back to Gemini...")
-
+    """Stream mentor response: Gemini 2.5 Flash → Sonnet → GPT fallback."""
     if settings.gemini_api_key:
         try:
-            async for chunk in stream_with_gemini(conversation, contest_context, hint_level, focused_problem, summary):
+            async for chunk in stream_with_gemini(conversation, contest_context, hint_level, focused_problem, summary, mode):
                 yield {"chunk": chunk, "model": "gemini-2.5-flash", "done": False}
             yield {"chunk": "", "model": "gemini-2.5-flash", "done": True}
             return
         except Exception as e:
-            print(f"Gemini streaming failed: {e}, falling back to GPT...")
+            print(f"Gemini streaming failed: {e}, falling back to Sonnet...")
+
+    if settings.anthropic_api_key:
+        try:
+            async for chunk in stream_with_sonnet(conversation, contest_context, hint_level, focused_problem, summary, mode):
+                yield {"chunk": chunk, "model": "claude-sonnet-4-6", "done": False}
+            yield {"chunk": "", "model": "claude-sonnet-4-6", "done": True}
+            return
+        except Exception as e:
+            print(f"Sonnet streaming failed: {e}, falling back to GPT...")
 
     if settings.openai_api_key:
         try:
-            async for chunk in stream_with_gpt(conversation, contest_context, hint_level, focused_problem, summary):
+            async for chunk in stream_with_gpt(conversation, contest_context, hint_level, focused_problem, summary, mode):
                 yield {"chunk": chunk, "model": "gpt-4o-mini", "done": False}
             yield {"chunk": "", "model": "gpt-4o-mini", "done": True}
             return
