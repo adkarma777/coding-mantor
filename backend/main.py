@@ -267,6 +267,16 @@ async def chat_stream(
     return StreamingResponse(generate(), media_type="text/event-stream")
 
 
+@app.get("/api/videos")
+async def get_videos(
+    title: str,
+    contest: str = "",
+    user_id: str = Depends(get_current_user_id),
+):
+    videos = await search_for_problem(title, contest)
+    return {"videos": videos}
+
+
 @app.get("/api/session/{session_id}")
 async def get_session(
     session_id: str,

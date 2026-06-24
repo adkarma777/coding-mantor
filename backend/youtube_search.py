@@ -2,19 +2,21 @@ import httpx
 from config import settings
 
 CURATED_CHANNEL_IDS = [
-    "UC0RhatS1pyxInC00YKjjBqQ",  # NeetCode
-    "UCBr_Fu6q9iHYQCh13jmpbrg",  # Errichto
-    "UCKuDLsO0Wwef53qdHPjbU2Q",  # William Lin
-    "UCZCFT08LPz7MKn8ORX_noKQ",  # Abdul Bari
-    "UC1fLEeYICmo3O9cUsqIi7HA",  # Nick White
+    "UC_mYaQAE6-71rjSN6CeCA-g",  # NeetCode
+    "UCJskGeByzRRSvmOyZOz61ig",  # takeUforward / Striver
+    "UCZCFT11CWBi3MHNlGf019nw",  # Abdul Bari
+    "UCmJz2DV1a3yfgrR7GqRtUUA",  # Back To Back SWE
+    "UCKvwPt6BifPP54yzH99ff1g",  # Kevin Naughton Jr.
+    "UCaw58edcO3ZqMw76Bvs0kGQ",  # codestorywithMIK
 ]
 
 CHANNEL_NAMES = {
-    "UC0RhatS1pyxInC00YKjjBqQ": "NeetCode",
-    "UCBr_Fu6q9iHYQCh13jmpbrg": "Errichto",
-    "UCKuDLsO0Wwef53qdHPjbU2Q": "William Lin",
-    "UCZCFT08LPz7MKn8ORX_noKQ": "Abdul Bari",
-    "UC1fLEeYICmo3O9cUsqIi7HA": "Nick White",
+    "UC_mYaQAE6-71rjSN6CeCA-g": "NeetCode",
+    "UCJskGeByzRRSvmOyZOz61ig": "takeUforward",
+    "UCZCFT11CWBi3MHNlGf019nw": "Abdul Bari",
+    "UCmJz2DV1a3yfgrR7GqRtUUA": "Back To Back SWE",
+    "UCKvwPt6BifPP54yzH99ff1g": "Kevin Naughton Jr.",
+    "UCaw58edcO3ZqMw76Bvs0kGQ": "codestorywithMIK",
 }
 
 

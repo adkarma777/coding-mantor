@@ -1,11 +1,11 @@
 import { useState, useRef, useEffect } from 'react'
 import { Toaster, toast } from 'react-hot-toast'
-import { Send, Search, Trash2, Bot, Loader2, ChevronUp, Menu, X } from 'lucide-react'
+import { Send, Search, Trash2, Bot, Loader2, ChevronUp, Menu, X, BookOpen, ExternalLink } from 'lucide-react'
 import MessageBubble from './components/MessageBubble'
 import ContestCard from './components/ContestCard'
 import DailyCard from './components/DailyCard'
-import ResourcesPanel from './components/ResourcesPanel'
-import { sendMessage, sendMessageStream, lookupContest, clearSession, setAuthToken, getSession, listSessions, escalateHintLevel } from './api/client'
+import VideoCards from './components/VideoCards'
+import { sendMessage, sendMessageStream, lookupContest, clearSession, setAuthToken, getSession, listSessions, escalateHintLevel, API_URL } from './api/client'
 import { SignedIn, SignedOut, SignInButton, UserButton } from '@clerk/clerk-react'
 import { useAuthContext } from './auth/AuthProvider'
 
@@ -29,6 +29,8 @@ export default function App() {
   const [sessionsList, setSessionsList] = useState([])
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [sidebarWidth, setSidebarWidth] = useState(208) // 52 * 4px = 208px
+  const [sidebarVideos, setSidebarVideos] = useState([])
+  const [videosLoading, setVideosLoading] = useState(false)
   const bottomRef = useRef(null)
   const textareaRef = useRef(null)
   const isResizing = useRef(false)
@@ -80,6 +82,35 @@ export default function App() {
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages, loading])
+
+  useEffect(() => {
+    if (!selectedProblem || !contestData) {
+      setSidebarVideos([])
+      return
+    }
+    const fetchVideos = async () => {
+      setVideosLoading(true)
+      try {
+        const token = isSignedIn ? await getToken() : null
+        const params = new URLSearchParams({
+          title: selectedProblem.title,
+          contest: contestData.contest || '',
+        })
+        const resp = await fetch(`${API_URL}/api/videos?${params}`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        })
+        if (resp.ok) {
+          const data = await resp.json()
+          setSidebarVideos(data.videos || [])
+        }
+      } catch (e) {
+        console.error('Video fetch failed', e)
+      } finally {
+        setVideosLoading(false)
+      }
+    }
+    fetchVideos()
+  }, [selectedProblem?.number, contestData?.contest])
 
   const handleContestLookup = async () => {
     if (!contestInput.trim()) return
@@ -406,7 +437,43 @@ export default function App() {
                   setHintLevel(1)
                   toast.success('Focusing on Q' + p.number + ': ' + p.title)
                 }} />
-              <ResourcesPanel problem={selectedProblem} contestData={contestData} />
+
+              {selectedProblem && (
+                <div className="mt-4 pt-4 border-t border-gray-800">
+                  <p className="text-xs text-gray-500 mb-2 uppercase tracking-wide">Resources</p>
+                  <div className="flex gap-2 flex-wrap">
+                    {selectedProblem.url && (
+                      <a
+                        href={selectedProblem.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center gap-1.5 text-xs px-3 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-gray-300 transition-colors"
+                      >
+                        <ExternalLink size={11} /> Problem
+                      </a>
+                    )}
+                    {selectedProblem.editorial_url && (
+                      <a
+                        href={selectedProblem.editorial_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center gap-1.5 text-xs px-3 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-gray-300 transition-colors"
+                      >
+                        <BookOpen size={11} /> Editorial
+                      </a>
+                    )}
+                  </div>
+                  {videosLoading ? (
+                    <div className="flex items-center gap-2 text-xs text-gray-500 mt-2">
+                      <Loader2 size={12} className="animate-spin" /> Finding videos...
+                    </div>
+                  ) : sidebarVideos.length > 0 ? (
+                    <VideoCards videos={sidebarVideos} />
+                  ) : (
+                    <p className="text-xs text-gray-500 mt-2">No curated videos found for this problem yet.</p>
+                  )}
+                </div>
+              )}
 
               {/* Hint level */}
               {selectedProblem && (
