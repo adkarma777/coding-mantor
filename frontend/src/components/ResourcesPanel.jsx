@@ -25,6 +25,25 @@ function VideoCard({ video }) {
   )
 }
 
+function getProblemUrl(problem, contestData) {
+  const platform = contestData?.platform?.toLowerCase()
+  if (platform === 'codeforces') {
+    const contestId = contestData?.contest_id
+    return contestId
+      ? `https://codeforces.com/contest/${contestId}/problem/${problem.number}`
+      : problem.url || ''
+  }
+  return `https://leetcode.com/problems/${problem.slug || ''}/`
+}
+
+function getEditorialUrl(problem, contestData) {
+  const platform = contestData?.platform?.toLowerCase()
+  if (platform === 'codeforces') {
+    return problem.editorial_url || ''
+  }
+  return `https://leetcode.com/problems/${problem.slug || ''}/editorial/`
+}
+
 export default function ResourcesPanel({ problem, contestData }) {
   const [resources, setResources] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -67,7 +86,7 @@ export default function ResourcesPanel({ problem, contestData }) {
                     tracking-widest mb-3">Resources</p>
 
       <div className="flex gap-2 mb-3">
-        <a href={`https://leetcode.com/problems/${problem.slug || ''}/`}
+        <a href={getProblemUrl(problem, contestData)}
            target="_blank" rel="noreferrer"
            className="flex-1 flex items-center justify-center gap-1.5
                       py-2 rounded-xl text-[11px] text-gray-400
@@ -76,15 +95,17 @@ export default function ResourcesPanel({ problem, contestData }) {
           <ExternalLink size={11} />
           Problem
         </a>
-        <a href={`https://leetcode.com/problems/${problem.slug || ''}/editorial/`}
-           target="_blank" rel="noreferrer"
-           className="flex-1 flex items-center justify-center gap-1.5
-                      py-2 rounded-xl text-[11px] text-gray-400
-                      hover:text-gray-200 transition-colors"
-           style={{background:'rgba(255,255,255,0.05)'}}>
-          <BookOpen size={11} />
-          Editorial
-        </a>
+        {getEditorialUrl(problem, contestData) && (
+          <a href={getEditorialUrl(problem, contestData)}
+             target="_blank" rel="noreferrer"
+             className="flex-1 flex items-center justify-center gap-1.5
+                        py-2 rounded-xl text-[11px] text-gray-400
+                        hover:text-gray-200 transition-colors"
+             style={{background:'rgba(255,255,255,0.05)'}}>
+            <BookOpen size={11} />
+            Editorial
+          </a>
+        )}
       </div>
 
       {loading && (

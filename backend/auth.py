@@ -37,13 +37,6 @@ async def verify_clerk_token(token: str) -> dict:
         jwks = await get_jwks()
 
         unverified_header = jwt.get_unverified_header(token)
-        print("\n=== JWT HEADER ===")
-        print(unverified_header)
-
-        unverified_claims = jwt.get_unverified_claims(token)
-        print("\n=== JWT CLAIMS ===")
-        print(unverified_claims)
-
         kid = unverified_header.get("kid")
 
         key = next(
@@ -67,14 +60,9 @@ async def verify_clerk_token(token: str) -> dict:
             }
         )
 
-        print("\n=== VERIFIED PAYLOAD ===")
-        print(payload)
-
         return payload
 
     except JWTError as e:
-        print("\n=== JWT ERROR ===")
-        print(str(e))
         logger.warning(f"JWT verification failed: {e}")
         raise HTTPException(
             status_code=401,

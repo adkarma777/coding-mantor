@@ -3,6 +3,7 @@ from fastapi import FastAPI, HTTPException, Depends, Body
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from typing import Optional
+import asyncio
 import json
 
 from database import init_db, get_db, close_redis
@@ -154,12 +155,13 @@ async def chat(
     messages = session.messages
     messages.append({"role": "user", "content": req.message})
 
-    result = get_mentor_response(
+    result = await asyncio.to_thread(
+        get_mentor_response,
         conversation=messages,
         contest_context=session.contest_context,
         hint_level=session.hint_level,
-        focused_problem=focused_problem,   # ── PASS IT
-        summary=session.summary,           # ── PASS prior summary if any
+        focused_problem=focused_problem,
+        summary=session.summary,
         mode=req.mode,
     )
 

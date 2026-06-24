@@ -34,6 +34,7 @@ async def search_youtube(query: str, max_results: int = 3) -> list[dict]:
                 "maxResults": max_results * 3,  # over-fetch, then filter
             }
         )
+        resp.raise_for_status()
         data = resp.json()
 
     results = []
