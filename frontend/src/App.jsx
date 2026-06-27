@@ -5,7 +5,7 @@ import MessageBubble from './components/MessageBubble'
 import ContestCard from './components/ContestCard'
 import DailyCard from './components/DailyCard'
 import VideoCards from './components/VideoCards'
-import { sendMessage, sendMessageStream, lookupContest, clearSession, setAuthToken, getSession, listSessions, escalateHintLevel, API_URL } from './api/client'
+import { sendMessageStream, lookupContest, clearSession, setAuthToken, getSession, listSessions, escalateHintLevel, API_URL } from './api/client'
 import { SignedIn, SignedOut, SignInButton, UserButton } from '@clerk/clerk-react'
 import { useAuthContext } from './auth/AuthProvider'
 
@@ -22,10 +22,11 @@ export default function App() {
   const [contestData, setContestData] = useState(null)
   const [selectedProblem, setSelectedProblem] = useState(null)
   const [loading, setLoading] = useState(false)
+  const [streaming, setStreaming] = useState(false)
   const [contestLoading, setContestLoading] = useState(false)
   const [hintLevel, setHintLevel] = useState(1)
   const [mode, setMode] = useState('socratic')
-  const [currentSessionId, setCurrentSessionId] = useState('session_' + Math.random().toString(36).slice(2, 9))
+  const [currentSessionId, setCurrentSessionId] = useState(() => 'session_' + Math.random().toString(36).slice(2, 9))
   const [sessionsList, setSessionsList] = useState([])
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [sidebarWidth, setSidebarWidth] = useState(208) // 52 * 4px = 208px
@@ -35,7 +36,7 @@ export default function App() {
   const textareaRef = useRef(null)
   const isResizing = useRef(false)
 
-  const handleResizeStart = (e) => {
+  const handleResizeStart = () => {
     isResizing.current = true
     document.body.style.cursor = 'col-resize'
     document.body.style.userSelect = 'none'
@@ -75,6 +76,7 @@ export default function App() {
       })
     } else {
       setAuthToken(null)
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setSessionsList([])
     }
   }, [isSignedIn, getToken])
@@ -85,6 +87,7 @@ export default function App() {
 
   useEffect(() => {
     if (!selectedProblem || !contestData) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setSidebarVideos([])
       return
     }
@@ -110,6 +113,7 @@ export default function App() {
       }
     }
     fetchVideos()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedProblem?.number, contestData?.contest])
 
   const handleContestLookup = async () => {
@@ -156,14 +160,14 @@ export default function App() {
           : `Alright — I'll show you a code scaffold with blanks. You fill in the key parts. What's your first guess for the structure?`,
         model: 'system'
       }])
-    } catch (e) {
+    } catch {
       toast.error('Failed to escalate hint level')
     }
   }
 
   const handleSend = async () => {
     const text = input.trim()
-    if (!text || loading) return
+    if (!text || loading || streaming) return
 
     if (isSignedIn) {
       const token = await getToken()
@@ -175,6 +179,7 @@ export default function App() {
     setInput('')
     if (textareaRef.current) textareaRef.current.style.height = '44px'
     setLoading(true)
+    setStreaming(false)
 
     let isFirstChunk = true
 
@@ -183,17 +188,18 @@ export default function App() {
         session_id: currentSessionId,
         message: text,
         contest_input: contestInput || undefined,
-        // ── FIX 2: Always send problem_number on every message, not just first
         problem_number: selectedProblem?.number || undefined,
         mode: mode,
       }, (chunkData) => {
         if (isFirstChunk) {
           setLoading(false)
+          setStreaming(true)
           isFirstChunk = false
           setMessages(prev => [...prev, {
             role: 'assistant',
             content: chunkData.chunk || '',
-            model: chunkData.model
+            model: chunkData.model,
+            _streaming: true,
           }])
         } else {
           setMessages(prev => {
@@ -203,19 +209,22 @@ export default function App() {
               ...last,
               content: last.content + (chunkData.chunk || ''),
               model: chunkData.model || last.model,
-              videos: chunkData.videos || last.videos,
+              _streaming: !chunkData.done,
             }
             return newMsgs
           })
         }
-        // Sync hint level from backend response
         if (chunkData.done && chunkData.hint_level) {
           setHintLevel(chunkData.hint_level)
         }
+        if (chunkData.done) {
+          setStreaming(false)
+        }
       })
       loadSessions()
-    } catch (e) {
+    } catch {
       setLoading(false)
+      setStreaming(false)
       toast.error('Failed to get response. Is the backend running?')
       setMessages(prev => [...prev, {
         role: 'assistant',
@@ -223,6 +232,7 @@ export default function App() {
       }])
     } finally {
       setLoading(false)
+      setStreaming(false)
     }
   }
 
@@ -250,7 +260,7 @@ export default function App() {
       setSelectedProblem(null)
       setContestInput(data.contest_data?.contest || '')
       setHintLevel(data.hint_level || 1)
-    } catch (e) {
+    } catch {
       toast.error('Failed to load session')
     } finally {
       setLoading(false)
@@ -574,8 +584,8 @@ export default function App() {
                 {messages.map((msg, i) => (
                   <MessageBubble key={i} msg={msg} />
                 ))}
-                {loading && (
-                  <div className="flex gap-3 items-center msg-appear">
+                {(loading || streaming) && !messages.some(m => m.role === 'assistant' && m._streaming) && (
+                  <div className="flex gap-3 items-end msg-appear">
                     <div
                       className="w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center"
                       style={{ background: 'linear-gradient(135deg,#8ab4f8,#c084fc)' }}
@@ -583,14 +593,14 @@ export default function App() {
                       <Bot size={14} className="text-white" />
                     </div>
                     <div
-                      className="flex gap-1.5 items-center px-4 py-2.5 rounded-2xl"
+                      className="flex gap-1.5 items-center px-4 py-3 rounded-2xl"
                       style={{ background: 'rgba(255,255,255,0.06)' }}
                     >
                       {[0, 1, 2].map(j => (
                         <div
                           key={j}
-                          className="w-2 h-2 rounded-full animate-bounce"
-                          style={{ background: '#8ab4f8', animationDelay: `${j * 180}ms` }}
+                          className="w-2 h-2 rounded-full"
+                          style={{ background: '#8ab4f8', animation: 'typingBounce 1.2s ease-in-out infinite', animationDelay: `${j * 200}ms` }}
                         />
                       ))}
                     </div>
@@ -622,7 +632,7 @@ export default function App() {
                   />
                   <button
                     onClick={handleSend}
-                    disabled={!input.trim() || loading}
+                    disabled={!input.trim() || loading || streaming}
                     className="flex-shrink-0 w-9 h-9 rounded-full flex items-center justify-center transition-all disabled:opacity-30"
                     style={{ background: 'linear-gradient(135deg,#8ab4f8,#c084fc)' }}
                   >

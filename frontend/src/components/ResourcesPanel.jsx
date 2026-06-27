@@ -53,6 +53,7 @@ export default function ResourcesPanel({ problem, contestData }) {
 
   useEffect(() => {
     if (!problem || !contestData) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setResources(null)
     setError(null)
     setLoading(true)
@@ -75,6 +76,7 @@ export default function ResourcesPanel({ problem, contestData }) {
       .then(data => setResources(data))
       .catch(() => setError('Could not load resources'))
       .finally(() => setLoading(false))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [problem?.number, contestData?.contest])
 
   if (!problem) return null

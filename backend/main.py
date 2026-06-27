@@ -25,7 +25,7 @@ from auth import get_current_user_id
 from llm_router import get_mentor_response, get_mentor_response_stream, summarize_conversation
 from contest import parse_contest_input, fetch_leetcode_contest, fetch_codeforces_contest, build_contest_context, fetch_daily_question, seconds_until_midnight_utc
 from youtube_search import search_for_problem, get_problem_resources
-from cache import get_resources_cache, set_resources_cache, get_daily_cache, set_daily_cache
+from cache import get_resources_cache, set_resources_cache, get_daily_cache, set_daily_cache, get_redis
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from schemas import ContestLookupRequest, ContestResponse, ChatRequest, ChatResponse, SessionResponse, HintLevelRequest, HintLevelResponse, ResourcesRequest, ResourcesResponse
@@ -252,17 +252,7 @@ async def chat_stream(
             if new_summary:
                 await update_session_summary(db, session, new_summary)
 
-        videos = []
-        if session.contest_data and req.problem_number:
-            problems = session.contest_data.get("problems", [])
-            target = next(
-                (p for p in problems if str(p["number"]) == str(req.problem_number)), None
-            )
-            if target:
-                contest_name = session.contest_data.get("contest", "")
-                videos = await search_for_problem(target["title"], contest_name)
-
-        yield f"data: {json.dumps({'chunk': '', 'model': final_model, 'done': True, 'videos': videos, 'contest_context_loaded': bool(session.contest_context), 'hint_level': current_hint_level})}\n\n"
+        yield f"data: {json.dumps({'chunk': '', 'model': final_model, 'done': True, 'contest_context_loaded': bool(session.contest_context), 'hint_level': current_hint_level})}\n\n"
 
     return StreamingResponse(generate(), media_type="text/event-stream")
 
@@ -273,7 +263,21 @@ async def get_videos(
     contest: str = "",
     user_id: str = Depends(get_current_user_id),
 ):
+    cache_key = "videos:{}:{}".format(
+        title.lower().replace(" ", "_"),
+        contest.lower().replace(" ", "_"),
+    )
+    redis = await get_redis()
+    if redis:
+        cached = await redis.get(cache_key)
+        if cached:
+            return {"videos": json.loads(cached)}
+
     videos = await search_for_problem(title, contest)
+
+    if redis:
+        await redis.setex(cache_key, 86400, json.dumps(videos))
+
     return {"videos": videos}
 
 

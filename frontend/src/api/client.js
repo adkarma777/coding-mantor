@@ -45,7 +45,7 @@ export const sendMessageStream = (payload, onChunk) => {
           try {
             const data = JSON.parse(line.slice(6))
             onChunk(data)
-          } catch (e) {
+          } catch {
             console.error('Failed to parse SSE:', line)
           }
         }

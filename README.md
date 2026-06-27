@@ -6,7 +6,7 @@ A Socratic coding mentor for competitive programmers. Helps you figure out what 
 
 - **Frontend**: React + Vite + Tailwind CSS
 - **Backend**: FastAPI (Python)
-- **LLM**: Claude Sonnet 4.6 → Gemini 2.5 Flash → GPT-4o-mini fallback
+- **LLM**: Gemini 2.5 Flash → Claude Sonnet 4.6 → GPT-4o-mini fallback
 - **Contest Data**: LeetCode GraphQL + Codeforces API
 - **Video**: YouTube Data API v3 (curated channels only)
 
@@ -22,9 +22,10 @@ pip install -r requirements.txt
 
 # Add your API keys to .env
 cp .env.example .env
-# Edit .env: add ANTHROPIC_API_KEY (optional), GEMINI_API_KEY (required), OPENAI_API_KEY (fallback), YOUTUBE_API_KEY (optional)
+# Edit .env: add GEMINI_API_KEY (required), ANTHROPIC_API_KEY (fallback), OPENAI_API_KEY (fallback), YOUTUBE_API_KEY (optional)
+# You will also need CLERK_PUBLISHABLE_KEY and CLERK_SECRET_KEY for authentication.
 
-
+uvicorn main:app --reload
 # Runs on http://localhost:8000
 ```
 
@@ -33,18 +34,28 @@ cp .env.example .env
 ```bash
 cd frontend
 npm install
+# Note: Ensure you add VITE_CLERK_PUBLISHABLE_KEY to frontend/.env.local
 npm run dev
 # Runs on http://localhost:5173
+```
+
+### 3. Alternative: One-command Start
+
+If you have Docker installed, you can start PostgreSQL, Redis, the backend, and the frontend all at once:
+
+```bash
+./dev.sh
 ```
 
 ## API Keys needed
 
 | Key                 | Where to get             | Required?           |
 | ------------------- | ------------------------ | ------------------- |
-| `ANTHROPIC_API_KEY` | console.anthropic.com    | Yes (primary LLM)   |
-| `GEMINI_API_KEY`    | aistudio.google.com      | Yes (secondary LLM) |
-| `OPENAI_API_KEY`    | platform.openai.com      | No (fallback only)  |
+| `GEMINI_API_KEY`    | aistudio.google.com      | Yes (primary LLM)   |
+| `ANTHROPIC_API_KEY` | console.anthropic.com    | No (1st fallback)   |
+| `OPENAI_API_KEY`    | platform.openai.com      | No (2nd fallback)   |
 | `YOUTUBE_API_KEY`   | console.cloud.google.com | No (video search)   |
+| `CLERK_PUBLISHABLE_KEY` | clerk.com            | Yes (auth)          |
 
 ## Usage
 
@@ -67,7 +78,7 @@ coding-mentor-bot/
 │           └── VideoCards.jsx
 └── backend/
     ├── main.py                  # FastAPI routes
-    ├── llm_router.py            # Sonnet → Gemini → GPT fallback
+    ├── llm_router.py            # Gemini → Sonnet → GPT fallback
     ├── contest.py               # LC + CF data fetching
     ├── youtube_search.py        # Curated YT search
     └── config.py                # Settings / env vars

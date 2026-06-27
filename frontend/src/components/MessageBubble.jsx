@@ -3,7 +3,7 @@ import remarkGfm from 'remark-gfm'
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism'
 import VideoCards from './VideoCards'
-import { Bot, User } from 'lucide-react'
+import { Bot } from 'lucide-react'
 
 export default function MessageBubble({ msg }) {
   const isUser = msg.role === 'user'
@@ -31,7 +31,7 @@ export default function MessageBubble({ msg }) {
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
             components={{
-              code({ node, inline, className, children, ...props }) {
+              code({ inline, className, children, ...props }) {
                 const match = /language-(\w+)/.exec(className || '')
                 return !inline && match ? (
                   <SyntaxHighlighter style={oneDark} language={match[1]}
@@ -70,6 +70,12 @@ export default function MessageBubble({ msg }) {
             }}>
             {msg.content}
           </ReactMarkdown>
+          {msg._streaming && (
+            <span
+              className="inline-block w-0.5 h-4 bg-indigo-400 ml-0.5 align-middle"
+              style={{ animation: 'cursorBlink 1s step-end infinite' }}
+            />
+          )}
         </div>
         {msg.videos && <VideoCards videos={msg.videos} />}
         {msg.model && (
