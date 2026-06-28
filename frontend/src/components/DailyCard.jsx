@@ -3,9 +3,9 @@ import { Loader2, ExternalLink, Flame } from 'lucide-react'
 import { fetchDailyQuestion } from '../api/client'
 
 const diffColor = {
-  Easy:   { color: '#4ade80', bg: 'rgba(74,222,128,0.08)',  border: 'rgba(74,222,128,0.2)'  },
-  Medium: { color: '#facc15', bg: 'rgba(250,204,21,0.08)',  border: 'rgba(250,204,21,0.2)'  },
-  Hard:   { color: '#f87171', bg: 'rgba(248,113,113,0.08)', border: 'rgba(248,113,113,0.2)' },
+  Easy:   { color: '#16a34a', bg: 'rgba(22,163,74,0.1)',   border: 'rgba(22,163,74,0.3)'   },
+  Medium: { color: '#ca8a04', bg: 'rgba(202,138,4,0.1)',   border: 'rgba(202,138,4,0.3)'   },
+  Hard:   { color: '#dc2626', bg: 'rgba(220,38,38,0.1)',   border: 'rgba(220,38,38,0.3)'   },
 }
 
 export default function DailyCard({ onLoadProblem, authReady }) {
@@ -23,13 +23,13 @@ export default function DailyCard({ onLoadProblem, authReady }) {
 
   if (loading) return (
     <div className="flex items-center gap-2 py-3 px-1">
-      <Loader2 size={12} className="animate-spin text-gray-600" />
-      <span className="text-[11px] text-gray-600">Loading daily...</span>
+      <Loader2 size={12} className="animate-spin text-muted-foreground" />
+      <span className="text-[11px] text-muted-foreground">Loading daily...</span>
     </div>
   )
 
   if (error) return (
-    <p className="text-[11px] text-gray-600 py-2 px-1">{error}</p>
+    <p className="text-[11px] text-muted-foreground py-2 px-1">{error}</p>
   )
 
   if (!daily) return null
@@ -37,21 +37,20 @@ export default function DailyCard({ onLoadProblem, authReady }) {
   const diff = diffColor[daily.problem.difficulty] || diffColor.Medium
 
   return (
-    <div className="rounded-2xl p-3 mb-1"
-         style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)' }}>
+    <div className="rounded-2xl p-3 mb-1 bg-card border border-border">
 
       <div className="flex items-center justify-between mb-2.5">
         <div className="flex items-center gap-1.5">
           <Flame size={12} className="text-orange-400" />
-          <span className="text-[10px] font-medium text-gray-500 uppercase tracking-widest">
+          <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-widest">
             Today
           </span>
         </div>
-        <span className="text-[10px] text-gray-600">{daily.date}</span>
+        <span className="text-[10px] text-muted-foreground">{daily.date}</span>
       </div>
 
       <div className="mb-3">
-        <p className="text-xs font-medium text-gray-200 leading-snug mb-1.5">
+        <p className="text-xs font-medium text-foreground leading-snug mb-1.5">
           {daily.problem.title}
         </p>
         <div className="flex items-center gap-2 flex-wrap">
@@ -61,8 +60,7 @@ export default function DailyCard({ onLoadProblem, authReady }) {
           </span>
           {daily.problem.tags.slice(0, 2).map(tag => (
             <span key={tag}
-                  className="text-[10px] text-gray-600 px-2 py-0.5 rounded-full"
-                  style={{ background: 'rgba(255,255,255,0.04)' }}>
+                  className="text-[10px] text-muted-foreground px-2 py-0.5 rounded-full bg-muted">
               {tag}
             </span>
           ))}
@@ -73,17 +71,14 @@ export default function DailyCard({ onLoadProblem, authReady }) {
         <button
           onClick={() => onLoadProblem(daily)}
           className="flex-1 py-2 rounded-xl text-[11px] font-medium text-white transition-all hover:opacity-90"
-          style={{ background: 'linear-gradient(135deg, #8ab4f8, #c084fc)', boxShadow: 'none' }}
-          onMouseEnter={e => e.currentTarget.style.boxShadow = '0 4px 16px rgba(138,180,248,0.25)'}
-          onMouseLeave={e => e.currentTarget.style.boxShadow = 'none'}
+          style={{ background: 'linear-gradient(135deg, #8ab4f8, #c084fc)' }}
         >
           Start with mentor
         </button>
 
         <a href={daily.problem.url}
            target="_blank" rel="noreferrer"
-           className="p-2 rounded-xl text-gray-500 hover:text-gray-300 transition-colors flex items-center justify-center"
-           style={{ background: 'rgba(255,255,255,0.05)' }}>
+           className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent transition-colors flex items-center justify-center">
           <ExternalLink size={13} />
         </a>
       </div>

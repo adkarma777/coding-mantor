@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect } from 'react'
 import { Toaster, toast } from 'react-hot-toast'
-import { Send, Search, Trash2, Bot, Loader2, ChevronUp, Menu, X, BookOpen, ExternalLink } from 'lucide-react'
+import { Send, Search, Trash2, Bot, Loader2, ChevronUp, Menu, X, BookOpen, ExternalLink, Settings } from 'lucide-react'
 import MessageBubble from './components/MessageBubble'
+import SettingsPanel from './components/SettingsPanel'
 import ContestCard from './components/ContestCard'
 import DailyCard from './components/DailyCard'
 import VideoCards from './components/VideoCards'
@@ -29,6 +30,7 @@ export default function App() {
   const [currentSessionId, setCurrentSessionId] = useState(() => 'session_' + Math.random().toString(36).slice(2, 9))
   const [sessionsList, setSessionsList] = useState([])
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [sidebarWidth, setSidebarWidth] = useState(208) // 52 * 4px = 208px
   const [sidebarVideos, setSidebarVideos] = useState([])
   const [videosLoading, setVideosLoading] = useState(false)
@@ -304,7 +306,7 @@ export default function App() {
   const hintStyle = hintColors[hintLevel] || hintColors[1]
 
   return (
-    <div className="flex h-screen overflow-hidden gemini-bg text-gray-100">
+    <div className="flex h-screen overflow-hidden bg-background text-foreground">
       <Toaster position="top-right" toastOptions={{
         style: { background: '#1f2937', color: '#f3f4f6', border: '1px solid #374151' }
       }} />
@@ -315,7 +317,7 @@ export default function App() {
             <h1 className="text-5xl font-semibold mb-4 tracking-tight">
               <span className="welcome-gradient">Hello, coder.</span>
             </h1>
-            <p className="text-gray-500 text-lg mb-10">
+            <p className="text-muted-foreground text-lg mb-10">
               Your Socratic mentor for competitive programming.
             </p>
             {isLoaded ? (
@@ -337,7 +339,7 @@ export default function App() {
       </SignedOut>
 
       <SignedIn>
-        <div className="flex h-screen text-gray-100 overflow-hidden w-full">
+        <div className="flex h-screen bg-background text-foreground overflow-hidden w-full">
 
           {/* Mobile backdrop */}
           {sidebarOpen && (
@@ -367,13 +369,20 @@ export default function App() {
                   >
                     <Bot size={15} className="text-white" />
                   </div>
-                  <span className="font-medium text-gray-200 text-sm">Coding Mentor</span>
+                  <span className="font-medium text-foreground text-sm">Coding Mentor</span>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 ml-auto">
+                  <button
+                    onClick={() => setSettingsOpen(true)}
+                    className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+                    aria-label="Open settings"
+                  >
+                    <Settings size={15} />
+                  </button>
                   <UserButton afterSignOutUrl="/" appearance={{ elements: { userButtonAvatarBox: "w-8 h-8 rounded-full" } }} />
                   <button
                     onClick={() => setSidebarOpen(false)}
-                    className="md:hidden p-1.5 text-gray-400 hover:text-gray-200"
+                    className="md:hidden p-1.5 text-muted-foreground hover:text-foreground"
                     aria-label="Close sidebar"
                   >
                     <X size={18} />
@@ -386,18 +395,18 @@ export default function App() {
             <div className="flex-1 overflow-y-auto scrollbar-hide px-4">
               {/* Mode toggle */}
               <div className="mb-4">
-                <p className="text-[10px] font-medium text-gray-600 uppercase tracking-widest mb-2 px-2">Mode</p>
-                <div className="flex rounded-xl overflow-hidden" style={{ background: 'rgba(255,255,255,0.05)' }}>
+                <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-widest mb-2 px-2">Mode</p>
+                <div className="flex rounded-xl overflow-hidden bg-muted">
                   <button
                     onClick={() => setMode('socratic')}
-                    className={`flex-1 py-2 text-xs font-medium transition-all ${mode === 'socratic' ? 'text-white rounded-xl' : 'text-gray-500 hover:text-gray-300'}`}
+                    className={`flex-1 py-2 text-xs font-medium transition-all ${mode === 'socratic' ? 'text-white rounded-xl' : 'text-muted-foreground hover:text-foreground'}`}
                     style={mode === 'socratic' ? { background: 'linear-gradient(135deg,#8ab4f8,#c084fc)' } : {}}
                   >
                     🧠 Mentor
                   </button>
                   <button
                     onClick={() => setMode('explain')}
-                    className={`flex-1 py-2 text-xs font-medium transition-all ${mode === 'explain' ? 'text-white rounded-xl' : 'text-gray-500 hover:text-gray-300'}`}
+                    className={`flex-1 py-2 text-xs font-medium transition-all ${mode === 'explain' ? 'text-white rounded-xl' : 'text-muted-foreground hover:text-foreground'}`}
                     style={mode === 'explain' ? { background: 'linear-gradient(135deg,#fbbf24,#f59e0b)' } : {}}
                   >
                     💬 Explain
@@ -413,20 +422,20 @@ export default function App() {
 
               {/* Daily problem */}
               <div className="mb-4">
-                <p className="text-[10px] font-medium text-gray-600 uppercase tracking-widest mb-2 px-2">Daily</p>
+                <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-widest mb-2 px-2">Daily</p>
                 <DailyCard onLoadProblem={handleLoadDailyProblem} authReady={isSignedIn} />
               </div>
 
               {/* Contest */}
               <div className="mb-2">
-                <p className="text-[10px] font-medium text-gray-600 uppercase tracking-widest mb-2 px-2">Contest</p>
+                <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-widest mb-2 px-2">Contest</p>
                 <div className="flex gap-2">
                   <input
                     value={contestInput}
                     onChange={e => setContestInput(e.target.value)}
                     onKeyDown={e => e.key === 'Enter' && handleContestLookup()}
                     placeholder="LC 435 or CF 950"
-                    className="flex-1 bg-white/5 rounded-xl px-3 py-2 text-sm placeholder-gray-600 focus:outline-none border border-transparent focus:border-white/10 transition-all"
+                    className="flex-1 bg-muted rounded-xl px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none border border-transparent focus:border-border transition-all"
                   />
                   <button
                     onClick={handleContestLookup}
@@ -449,15 +458,15 @@ export default function App() {
                 }} />
 
               {selectedProblem && (
-                <div className="mt-4 pt-4 border-t border-gray-800">
-                  <p className="text-xs text-gray-500 mb-2 uppercase tracking-wide">Resources</p>
+                <div className="mt-4 pt-4 border-t border-border">
+                  <p className="text-xs text-muted-foreground mb-2 uppercase tracking-wide">Resources</p>
                   <div className="flex gap-2 flex-wrap">
                     {selectedProblem.url && (
                       <a
                         href={selectedProblem.url}
                         target="_blank"
                         rel="noreferrer"
-                        className="flex items-center gap-1.5 text-xs px-3 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-gray-300 transition-colors"
+                        className="flex items-center gap-1.5 text-xs px-3 py-1.5 bg-accent hover:bg-muted border border-border rounded-lg text-foreground transition-colors"
                       >
                         <ExternalLink size={11} /> Problem
                       </a>
@@ -467,20 +476,20 @@ export default function App() {
                         href={selectedProblem.editorial_url}
                         target="_blank"
                         rel="noreferrer"
-                        className="flex items-center gap-1.5 text-xs px-3 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-lg text-gray-300 transition-colors"
+                        className="flex items-center gap-1.5 text-xs px-3 py-1.5 bg-accent hover:bg-muted border border-border rounded-lg text-foreground transition-colors"
                       >
                         <BookOpen size={11} /> Editorial
                       </a>
                     )}
                   </div>
                   {videosLoading ? (
-                    <div className="flex items-center gap-2 text-xs text-gray-500 mt-2">
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground mt-2">
                       <Loader2 size={12} className="animate-spin" /> Finding videos...
                     </div>
                   ) : sidebarVideos.length > 0 ? (
                     <VideoCards videos={sidebarVideos} />
                   ) : (
-                    <p className="text-xs text-gray-500 mt-2">No curated videos found for this problem yet.</p>
+                    <p className="text-xs text-muted-foreground mt-2">No curated videos found for this problem yet.</p>
                   )}
                 </div>
               )}
@@ -489,28 +498,28 @@ export default function App() {
               {selectedProblem && (
                 <div className={`mt-3 px-3 py-2.5 rounded-xl border ${hintStyle.bg} ${hintStyle.border}`}>
                   <div className="flex items-center justify-between mb-1">
-                    <p className="text-xs text-gray-400">Hint level</p>
+                    <p className="text-xs text-muted-foreground">Hint level</p>
                     <span className={`text-xs font-medium ${hintStyle.text}`}>{hintLevel} / 3</span>
                   </div>
                   <p className={`text-xs ${hintStyle.text} mb-2`}>{hintStyle.label}</p>
                   {hintLevel < 3 && (
                     <button
                       onClick={handleEscalateHint}
-                      className="w-full flex items-center justify-center gap-1.5 text-xs py-1.5 rounded-lg border border-white/10 text-gray-400 hover:text-gray-200 hover:border-white/20 transition-all"
+                      className="w-full flex items-center justify-center gap-1.5 text-xs py-1.5 rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
                     >
                       <ChevronUp size={12} />
                       I'm really stuck — give more
                     </button>
                   )}
                   {hintLevel === 3 && (
-                    <p className="text-xs text-gray-500 text-center">Max hints unlocked</p>
+                    <p className="text-xs text-muted-foreground text-center">Max hints unlocked</p>
                   )}
                 </div>
               )}
 
               {/* Recent sessions */}
               <div className="mt-4">
-                <p className="text-[10px] font-medium text-gray-600 uppercase tracking-widest mb-2 px-2">Recent</p>
+                <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-widest mb-2 px-2">Recent</p>
                 <div className="space-y-0.5">
                   {sessionsList.map(s => {
                     const title = s.messages?.length > 1
@@ -521,7 +530,7 @@ export default function App() {
                       <button
                         key={s.session_key}
                         onClick={() => handleSelectSession(s.session_key)}
-                        className={`nav-item w-full text-left px-3 py-2.5 text-xs truncate transition-all ${isActive ? 'active' : 'text-gray-400'}`}
+                        className={`nav-item w-full text-left px-3 py-2.5 text-xs truncate transition-all ${isActive ? 'active' : 'text-muted-foreground'}`}
                       >
                         {title}
                       </button>
@@ -539,12 +548,12 @@ export default function App() {
                   style={{ background: 'rgba(138,180,248,0.08)' }}
                 >
                   <p className="text-[10px] text-blue-400/70 font-medium mb-0.5">Focused</p>
-                  <p className="text-xs text-gray-300 truncate">Q{selectedProblem.number}: {selectedProblem.title}</p>
+                  <p className="text-xs text-foreground truncate">Q{selectedProblem.number}: {selectedProblem.title}</p>
                 </div>
               )}
               <button
                 onClick={handleClear}
-                className="nav-item w-full flex items-center gap-2 px-3 py-2 text-xs text-gray-500 hover:text-gray-300"
+                className="nav-item w-full flex items-center gap-2 px-3 py-2 text-xs text-muted-foreground hover:text-foreground"
               >
                 <Trash2 size={13} /> Clear session
               </button>
@@ -564,17 +573,17 @@ export default function App() {
           {/* Main chat */}
           <main className="flex-1 flex flex-col overflow-hidden gemini-bg">
             {/* Mobile header */}
-            <div className="md:hidden flex items-center gap-3 border-b border-white/5 px-4 py-3" style={{ background: '#1c1c1f' }}>
+            <div className="md:hidden flex items-center gap-3 border-b border-border bg-sidebar px-4 py-3">
               <button
                 onClick={() => setSidebarOpen(true)}
-                className="p-1.5 text-gray-300 hover:text-white"
+                className="p-1.5 text-muted-foreground hover:text-foreground"
                 aria-label="Open sidebar"
               >
                 <Menu size={20} />
               </button>
               <div className="flex items-center gap-2">
                 <Bot size={18} className="text-blue-400" />
-                <span className="font-medium text-gray-100 text-sm">Coding Mentor</span>
+                <span className="font-medium text-foreground text-sm">Coding Mentor</span>
               </div>
             </div>
 
@@ -623,7 +632,7 @@ export default function App() {
                       ? "Ask me to explain any concept..."
                       : "Tell me what you tried, where you got stuck..."}
                     rows={1}
-                    className="flex-1 bg-transparent text-sm placeholder-gray-600 focus:outline-none resize-none leading-relaxed text-gray-200"
+                    className="flex-1 bg-transparent text-sm placeholder:text-muted-foreground focus:outline-none resize-none leading-relaxed text-foreground"
                     style={{ minHeight: '24px', maxHeight: '120px' }}
                     onInput={e => {
                       e.target.style.height = 'auto'
@@ -639,13 +648,14 @@ export default function App() {
                     <Send size={15} className="text-white" />
                   </button>
                 </div>
-                <p className="text-[10px] text-gray-700 text-center mt-2 tracking-wide">
+                <p className="text-[10px] text-muted-foreground text-center mt-2 tracking-wide">
                   Enter to send · Shift+Enter for newline
                 </p>
               </div>
             </div>
           </main>
         </div>
+        <SettingsPanel isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
       </SignedIn>
     </div>
   )

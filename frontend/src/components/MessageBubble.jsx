@@ -11,7 +11,7 @@ export default function MessageBubble({ msg }) {
   if (isUser) {
     return (
       <div className="flex justify-end msg-appear">
-        <div className="user-msg px-5 py-3 text-sm text-gray-200 leading-relaxed max-w-[75%]">
+        <div className="user-msg px-5 py-3 text-sm text-foreground leading-relaxed max-w-[75%]">
           {msg.content}
         </div>
       </div>
@@ -27,7 +27,7 @@ export default function MessageBubble({ msg }) {
         <Bot size={14} className="text-white" />
       </div>
       <div className="flex-1 pt-1 min-w-0">
-        <div className="text-sm leading-relaxed text-gray-200 prose prose-invert prose-sm max-w-none" style={{ background: 'none', border: 'none' }}>
+        <div className="text-sm leading-relaxed text-foreground prose prose-sm dark:prose-invert max-w-none" style={{ background: 'none', border: 'none' }}>
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
             components={{
@@ -39,7 +39,7 @@ export default function MessageBubble({ msg }) {
                     {String(children).replace(/\n$/, '')}
                   </SyntaxHighlighter>
                 ) : (
-                  <code className="bg-white/8 px-1.5 py-0.5 rounded text-xs font-mono text-blue-200" {...props}>
+                  <code className="bg-muted px-1.5 py-0.5 rounded text-xs font-mono text-blue-600 dark:text-blue-300" {...props}>
                     {children}
                   </code>
                 )
@@ -53,20 +53,20 @@ export default function MessageBubble({ msg }) {
               h3: ({ children }) => <h3 className="text-sm font-semibold mt-2 mb-1">{children}</h3>,
               a: ({ children, href }) => (
                 <a href={href} target="_blank" rel="noopener noreferrer"
-                  className="text-blue-400 hover:text-blue-300 underline">{children}</a>
+                  className="text-blue-500 hover:text-blue-400 underline">{children}</a>
               ),
               blockquote: ({ children }) => (
-                <blockquote className="border-l-2 border-white/20 pl-3 my-2 text-gray-400 italic">
+                <blockquote className="border-l-2 border-border pl-3 my-2 text-muted-foreground italic">
                   {children}
                 </blockquote>
               ),
               table: ({ children }) => (
                 <div className="overflow-x-auto my-2">
-                  <table className="min-w-full text-xs border border-white/10 rounded">{children}</table>
+                  <table className="min-w-full text-xs border border-border rounded">{children}</table>
                 </div>
               ),
-              th: ({ children }) => <th className="border border-white/10 px-2 py-1 bg-white/5 text-left">{children}</th>,
-              td: ({ children }) => <td className="border border-white/10 px-2 py-1">{children}</td>,
+              th: ({ children }) => <th className="border border-border px-2 py-1 bg-muted text-left">{children}</th>,
+              td: ({ children }) => <td className="border border-border px-2 py-1">{children}</td>,
             }}>
             {msg.content}
           </ReactMarkdown>
@@ -79,7 +79,7 @@ export default function MessageBubble({ msg }) {
         </div>
         {msg.videos && <VideoCards videos={msg.videos} />}
         {msg.model && (
-          <span className="text-[10px] text-gray-700 mt-2 block">{msg.model}</span>
+          <span className="text-[10px] text-muted-foreground mt-2 block">{msg.model}</span>
         )}
       </div>
     </div>
