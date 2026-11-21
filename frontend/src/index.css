@@ -1,0 +1,124 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ── CSS variables ── */
+:root {
+  --background: 0 0% 98%;
+  --foreground: 222 20% 10%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 20% 10%;
+  --sidebar: 220 14% 96%;
+  --sidebar-foreground: 222 20% 10%;
+  --border: 220 13% 88%;
+  --input: 220 13% 88%;
+  --muted: 220 14% 94%;
+  --muted-foreground: 215 14% 48%;
+  --accent: 220 14% 94%;
+  --accent-foreground: 222 20% 10%;
+  --primary: 238 84% 67%;
+  --primary-foreground: 0 0% 100%;
+  --ring: 238 84% 67%;
+  --radius: 0.5rem;
+}
+
+.dark {
+  --background: 224 71% 4%;
+  --foreground: 213 31% 91%;
+  --card: 224 71% 6%;
+  --card-foreground: 213 31% 91%;
+  --sidebar: 224 71% 5.5%;
+  --sidebar-foreground: 213 31% 91%;
+  --border: 216 28% 16%;
+  --input: 216 28% 16%;
+  --muted: 223 47% 11%;
+  --muted-foreground: 215 20% 55%;
+  --accent: 216 34% 17%;
+  --accent-foreground: 213 31% 91%;
+  --primary: 238 84% 67%;
+  --primary-foreground: 0 0% 100%;
+  --ring: 238 84% 67%;
+}
+
+/* ── Animations ── */
+@keyframes typingBounce {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+  30%           { transform: translateY(-6px); opacity: 1; }
+}
+
+@keyframes cursorBlink {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0; }
+}
+
+/* ── Base layer ── */
+@layer base {
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+  aside {
+    background-color: hsl(var(--sidebar));
+    color: hsl(var(--sidebar-foreground));
+  }
+  * { box-sizing: border-box; }
+}
+
+/* ── Utility classes ── */
+@layer utilities {
+  .scrollbar-hide::-webkit-scrollbar { display: none; }
+  .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+
+  .gemini-bg {
+    background: hsl(var(--background));
+  }
+
+  .sidebar-gemini {
+    background: hsl(var(--sidebar));
+  }
+
+  .input-pill {
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    border-radius: 999px;
+    transition: border-color 0.2s;
+  }
+  .input-pill:focus-within {
+    border-color: hsl(var(--ring) / 0.6);
+  }
+
+  .welcome-gradient {
+    background: linear-gradient(135deg, #8ab4f8 0%, #c084fc 50%, #f472b6 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .mentor-msg {
+    background: transparent;
+  }
+
+  .user-msg {
+    background: hsl(var(--muted));
+    border-radius: 20px 20px 4px 20px;
+  }
+
+  .msg-appear {
+    animation: fadeUp 0.2s ease-out;
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .nav-item {
+    border-radius: 999px;
+    transition: background 0.15s;
+  }
+  .nav-item:hover {
+    background: hsl(var(--accent));
+  }
+  .nav-item.active {
+    background: hsl(var(--accent));
+    color: hsl(var(--primary));
+  }
+}

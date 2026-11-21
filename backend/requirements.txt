@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+httpx
+python-dotenv
+anthropic
+openai
+pydantic-settings
+sqlalchemy[asyncio]
+asyncpg
+redis
+alembic
+python-jose[cryptography]
+google-genai
