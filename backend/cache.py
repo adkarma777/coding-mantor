@@ -1,17 +1,61 @@
+"""JSON cache: Redis when available, bounded in-process TTL cache otherwise.
+
+The fallback is per-process (fine for one instance / dev); with several
+instances run Redis so caches are shared.
+"""
 import json
-from database import get_redis
-from typing import Optional
 import logging
+import time
+from collections import OrderedDict
+from typing import Any, Optional
+
+from database import get_redis
 
 logger = logging.getLogger(__name__)
 
-CONTEST_CACHE_TTL = 86400  # 24 hours
-_memory_cache: dict[str, str] = {}
+CONTEST_CACHE_TTL = 86400      # 24 hours
+VIDEOS_CACHE_TTL = 86400
+EMPTY_RESULT_TTL = 3600        # retry sooner when a lookup found nothing (e.g. quota hiccup)
 
 
-async def get_cached_contest(platform: str, contest_id: int) -> Optional[dict]:
-    """Get cached contest data."""
-    key = f"contest:{platform}:{contest_id}"
+class _TTLCache:
+    """Small LRU with per-entry expiry, so the fallback can't grow without bound."""
+
+    def __init__(self, max_entries: int = 2000):
+        self.max_entries = max_entries
+        self._data: "OrderedDict[str, tuple[float, str]]" = OrderedDict()
+
+    def get(self, key: str) -> Optional[str]:
+        item = self._data.get(key)
+        if item is None:
+            return None
+        expires_at, value = item
+        if expires_at <= time.monotonic():
+            self._data.pop(key, None)
+            return None
+        self._data.move_to_end(key)
+        return value
+
+    def set(self, key: str, value: str, ttl: int) -> None:
+        self._data[key] = (time.monotonic() + ttl, value)
+        self._data.move_to_end(key)
+        while len(self._data) > self.max_entries:
+            self._data.popitem(last=False)
+
+    def delete(self, key: str) -> None:
+        self._data.pop(key, None)
+
+    def clear(self) -> None:
+        self._data.clear()
+
+    def __len__(self) -> int:
+        return len(self._data)
+
+
+_memory_cache = _TTLCache()
+
+
+async def get_json(key: str) -> Optional[Any]:
     try:
         client = await get_redis()
         if client:
@@ -19,99 +63,76 @@ async def get_cached_contest(platform: str, contest_id: int) -> Optional[dict]:
             if data:
                 return json.loads(data)
     except Exception as e:
-        logger.debug(f"Redis get_cached_contest error: {e}")
-
-    if key in _memory_cache:
-        return json.loads(_memory_cache[key])
-    return None
+        logger.debug("Redis get error for %s: %s", key, e)
+    raw = _memory_cache.get(key)
+    return json.loads(raw) if raw is not None else None
 
 
-async def set_cached_contest(platform: str, contest_id: int, data: dict) -> None:
-    """Cache contest data with TTL."""
-    key = f"contest:{platform}:{contest_id}"
-    serialized = json.dumps(data)
+async def set_json(key: str, value: Any, ttl: int) -> None:
+    serialized = json.dumps(value)
     try:
         client = await get_redis()
         if client:
-            await client.setex(key, CONTEST_CACHE_TTL, serialized)
+            await client.setex(key, ttl, serialized)
     except Exception as e:
-        logger.debug(f"Redis set_cached_contest error: {e}")
+        logger.debug("Redis set error for %s: %s", key, e)
+    _memory_cache.set(key, serialized, ttl)
 
-    _memory_cache[key] = serialized
 
-
-async def invalidate_contest_cache(platform: str, contest_id: int) -> None:
-    """Invalidate cached contest data."""
-    key = f"contest:{platform}:{contest_id}"
+async def delete_key(key: str) -> None:
     try:
         client = await get_redis()
         if client:
             await client.delete(key)
     except Exception as e:
-        logger.debug(f"Redis invalidate_contest_cache error: {e}")
+        logger.debug("Redis delete error for %s: %s", key, e)
+    _memory_cache.delete(key)
 
-    _memory_cache.pop(key, None)
 
+# ── Contest data ──────────────────────────────────────────────────────────────
+
+async def get_cached_contest(platform: str, contest_id: int) -> Optional[dict]:
+    return await get_json(f"contest:{platform}:{contest_id}")
+
+
+async def set_cached_contest(platform: str, contest_id: int, data: dict) -> None:
+    await set_json(f"contest:{platform}:{contest_id}", data, CONTEST_CACHE_TTL)
+
+
+async def invalidate_contest_cache(platform: str, contest_id: int) -> None:
+    await delete_key(f"contest:{platform}:{contest_id}")
+
+
+# ── Problem resources / videos ────────────────────────────────────────────────
 
 async def get_resources_cache(platform: str, contest_id: str, problem_number: str):
-    key = f"resources:{platform}:{contest_id}:{problem_number}"
-    try:
-        redis = await get_redis()
-        if redis:
-            val = await redis.get(key)
-            if val:
-                return json.loads(val)
-    except Exception as e:
-        logger.debug(f"Redis get_resources_cache error: {e}")
-
-    if key in _memory_cache:
-        return json.loads(_memory_cache[key])
-    return None
+    return await get_json(f"resources:{platform}:{contest_id}:{problem_number}")
 
 
-async def set_resources_cache(
-    platform: str,
-    contest_id: str,
-    problem_number: str,
-    data: dict,
-    ttl: int = 86400,
-):
-    key = f"resources:{platform}:{contest_id}:{problem_number}"
-    serialized = json.dumps(data)
-    try:
-        redis = await get_redis()
-        if redis:
-            await redis.setex(key, ttl, serialized)
-    except Exception as e:
-        logger.debug(f"Redis set_resources_cache error: {e}")
+async def set_resources_cache(platform: str, contest_id: str, problem_number: str,
+                              data: dict, ttl: int = 86400):
+    await set_json(f"resources:{platform}:{contest_id}:{problem_number}", data, ttl)
 
-    _memory_cache[key] = serialized
 
+def videos_cache_key(title: str, contest: str = "") -> str:
+    norm = lambda s: " ".join(s.lower().split()).replace(" ", "_")  # noqa: E731
+    return f"videos:{norm(title)}:{norm(contest)}"
+
+
+async def get_cached_videos(title: str, contest: str = "") -> Optional[list]:
+    return await get_json(videos_cache_key(title, contest))
+
+
+async def set_cached_videos(title: str, contest: str, videos: list) -> None:
+    await set_json(videos_cache_key(title, contest), videos,
+                   VIDEOS_CACHE_TTL if videos else EMPTY_RESULT_TTL)
+
+
+# ── Daily question ────────────────────────────────────────────────────────────
 
 async def get_daily_cache() -> dict | None:
-    key = "daily:question"
-    try:
-        redis = await get_redis()
-        if redis:
-            val = await redis.get(key)
-            if val:
-                return json.loads(val)
-    except Exception as e:
-        logger.debug(f"Redis get_daily_cache error: {e}")
-
-    if key in _memory_cache:
-        return json.loads(_memory_cache[key])
-    return None
+    return await get_json("daily:question")
 
 
 async def set_daily_cache(data: dict, ttl: int):
-    key = "daily:question"
-    serialized = json.dumps(data)
-    try:
-        redis = await get_redis()
-        if redis:
-            await redis.setex(key, ttl, serialized)
-    except Exception as e:
-        logger.debug(f"Redis set_daily_cache error: {e}")
-
-    _memory_cache[key] = serialized
+    await set_json("daily:question", data, ttl)

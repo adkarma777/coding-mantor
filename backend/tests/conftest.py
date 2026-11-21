@@ -96,11 +96,15 @@ def _fake_clerk(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _reset_rate_limits():
+def _reset_in_process_state():
+    """Rate-limit counters and the cache fallback are per-process globals."""
+    import cache
     import rate_limiter
     rate_limiter._memory.clear()
+    cache._memory_cache.clear()
     yield
     rate_limiter._memory.clear()
+    cache._memory_cache.clear()
 
 
 @pytest.fixture(autouse=True)

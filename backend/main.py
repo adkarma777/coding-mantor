@@ -44,7 +44,11 @@ from llm_router import (
 from services.usage_service import record_usage
 from contest import parse_contest_input, fetch_leetcode_contest, fetch_codeforces_contest, build_contest_context, fetch_daily_question, seconds_until_midnight_utc
 from youtube_search import search_for_problem, get_problem_resources
-from cache import get_resources_cache, set_resources_cache, get_daily_cache, set_daily_cache, get_redis
+from cache import (
+    get_resources_cache, set_resources_cache, get_daily_cache, set_daily_cache,
+    get_cached_videos, set_cached_videos,
+)
+from database import get_redis
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update, text
 from schemas import ContestLookupRequest, ContestResponse, ChatRequest, ChatResponse, SessionResponse, HintLevelRequest, HintLevelResponse, ResourcesRequest, ResourcesResponse, SessionPage, SESSION_KEY_PATTERN
@@ -276,7 +280,7 @@ async def chat(
         )
         if target:
             contest_name = session.contest_data.get("contest", "")
-            videos = await search_for_problem(target["title"], contest_name)
+            videos = await cached_problem_videos(target["title"], contest_name)
 
     return {
         "reply": result.reply,
@@ -325,28 +329,24 @@ async def chat_stream(
     return StreamingResponse(generate(), media_type="text/event-stream", background=background)
 
 
+async def cached_problem_videos(title: str, contest: str = "") -> list:
+    """YouTube lookups are quota-expensive (5 channel searches = 500 units of a
+    10k/day quota), so every caller goes through the shared cache."""
+    cached = await get_cached_videos(title, contest)
+    if cached is not None:
+        return cached
+    videos = await search_for_problem(title, contest)
+    await set_cached_videos(title, contest, videos)
+    return videos
+
+
 @app.get("/api/videos")
 async def get_videos(
-    title: str,
-    contest: str = "",
+    title: str = Query(..., min_length=1, max_length=200),
+    contest: str = Query("", max_length=200),
     user_id: str = Depends(api_rate_limit),
 ):
-    cache_key = "videos:{}:{}".format(
-        title.lower().replace(" ", "_"),
-        contest.lower().replace(" ", "_"),
-    )
-    redis = await get_redis()
-    if redis:
-        cached = await redis.get(cache_key)
-        if cached:
-            return {"videos": json.loads(cached)}
-
-    videos = await search_for_problem(title, contest)
-
-    if redis:
-        await redis.setex(cache_key, 86400, json.dumps(videos))
-
-    return {"videos": videos}
+    return {"videos": await cached_problem_videos(title, contest)}
 
 
 @app.get("/api/session/{session_id}")
