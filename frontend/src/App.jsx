@@ -1,23 +1,33 @@
 import { useState, useRef, useEffect } from 'react'
 import { Toaster, toast } from 'react-hot-toast'
-import { Send, Search, Trash2, Bot, Loader2, ChevronUp, Menu, X, BookOpen, ExternalLink, Settings } from 'lucide-react'
+import { Search, Trash2, Bot, Loader2, Menu, X, Settings } from 'lucide-react'
+import { SignedIn, SignedOut, UserButton } from '@clerk/clerk-react'
 import MessageBubble from './components/MessageBubble'
 import SettingsPanel from './components/SettingsPanel'
 import ContestCard from './components/ContestCard'
 import DailyCard from './components/DailyCard'
-import VideoCards from './components/VideoCards'
-import { sendMessageStream, lookupContest, clearSession, setAuthToken, getSession, listSessions, escalateHintLevel, API_URL } from './api/client'
-import { SignedIn, SignedOut, SignInButton, UserButton } from '@clerk/clerk-react'
+import SignedOutLanding from './components/SignedOutLanding'
+import ModeToggle from './components/ModeToggle'
+import ProblemResources from './components/ProblemResources'
+import HintLevelCard, { MAX_HINT_LEVEL } from './components/HintLevelCard'
+import SessionList from './components/SessionList'
+import TypingIndicator from './components/TypingIndicator'
+import ChatInput from './components/ChatInput'
+import { sendMessageStream, lookupContest, clearSession, setAuthToken, getSession, escalateHintLevel } from './api/client'
 import { useAuthContext } from './auth/AuthProvider'
+import { useSessions } from './hooks/useSessions'
+import { useProblemVideos } from './hooks/useProblemVideos'
+import { useSidebarResize } from './hooks/useSidebarResize'
 
 // 122 random bits: collision-free across users (session keys are globally unique).
 const newSessionId = () => crypto.randomUUID()
 
-// ── FIX 1: Correct welcome message — no more "I will give you the full solution"
 const WELCOME = {
   role: 'assistant',
   content: `Hey! I'm your Socratic coding mentor — not a solution machine.\n\nTell me which contest you just finished and which problem got you. I'll ask you questions until *you* figure it out yourself.\n\nTry: **"LC 435 Q3"**`
 }
+
+const SECTION_LABEL = 'text-[10px] font-medium text-muted-foreground uppercase tracking-widest mb-2 px-2'
 
 export default function App() {
   const [messages, setMessages] = useState([WELCOME])
@@ -31,120 +41,46 @@ export default function App() {
   const [hintLevel, setHintLevel] = useState(1)
   const [mode, setMode] = useState('socratic')
   const [currentSessionId, setCurrentSessionId] = useState(newSessionId)
-  const [sessionsList, setSessionsList] = useState([])
-  const [sessionsCursor, setSessionsCursor] = useState(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [sidebarWidth, setSidebarWidth] = useState(208) // 52 * 4px = 208px
-  const [sidebarVideos, setSidebarVideos] = useState([])
-  const [videosLoading, setVideosLoading] = useState(false)
   const bottomRef = useRef(null)
   const textareaRef = useRef(null)
-  const isResizing = useRef(false)
-
-  const handleResizeStart = () => {
-    isResizing.current = true
-    document.body.style.cursor = 'col-resize'
-    document.body.style.userSelect = 'none'
-
-    const onMove = (e) => {
-      if (!isResizing.current) return
-      const newWidth = Math.min(400, Math.max(160, e.clientX))
-      setSidebarWidth(newWidth)
-    }
-    const onUp = () => {
-      isResizing.current = false
-      document.body.style.cursor = ''
-      document.body.style.userSelect = ''
-      window.removeEventListener('mousemove', onMove)
-      window.removeEventListener('mouseup', onUp)
-    }
-    window.addEventListener('mousemove', onMove)
-    window.addEventListener('mouseup', onUp)
-  }
 
   const { isSignedIn, getToken, isLoaded } = useAuthContext()
+  const sessions = useSessions()
+  const { videos, loading: videosLoading } = useProblemVideos(selectedProblem, contestData, isSignedIn, getToken)
+  const { width: sidebarWidth, startResize } = useSidebarResize()
 
-  const loadSessions = async () => {
-    try {
-      const data = await listSessions()
-      setSessionsList(data.sessions || [])
-      setSessionsCursor(data.next_cursor || null)
-    } catch (e) {
-      console.error('Failed to load sessions', e)
-    }
-  }
-
-  const loadMoreSessions = async () => {
-    if (!sessionsCursor) return
-    try {
-      const data = await listSessions(sessionsCursor)
-      setSessionsList(prev => [...prev, ...(data.sessions || [])])
-      setSessionsCursor(data.next_cursor || null)
-    } catch (e) {
-      console.error('Failed to load more sessions', e)
-    }
+  // Clerk tokens are short-lived: refresh before each API call.
+  const refreshToken = async () => {
+    if (isSignedIn) setAuthToken(await getToken())
   }
 
   useEffect(() => {
     if (isSignedIn) {
       getToken().then(token => {
         setAuthToken(token)
-        loadSessions()
+        sessions.reload()
       })
     } else {
       setAuthToken(null)
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setSessionsList([])
+      sessions.clear()
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSignedIn, getToken])
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages, loading])
 
-  useEffect(() => {
-    if (!selectedProblem || !contestData) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setSidebarVideos([])
-      return
-    }
-    const fetchVideos = async () => {
-      setVideosLoading(true)
-      try {
-        const token = isSignedIn ? await getToken() : null
-        const params = new URLSearchParams({
-          title: selectedProblem.title,
-          contest: contestData.contest || '',
-        })
-        const resp = await fetch(`${API_URL}/api/videos?${params}`, {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        })
-        if (resp.ok) {
-          const data = await resp.json()
-          setSidebarVideos(data.videos || [])
-        }
-      } catch (e) {
-        console.error('Video fetch failed', e)
-      } finally {
-        setVideosLoading(false)
-      }
-    }
-    fetchVideos()
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedProblem?.number, contestData?.contest])
-
   const handleContestLookup = async () => {
     if (!contestInput.trim()) return
     setContestLoading(true)
-    if (isSignedIn) {
-      const token = await getToken()
-      setAuthToken(token)
-    }
+    await refreshToken()
     try {
       const data = await lookupContest(contestInput)
       setContestData(data)
-      // ── FIX 2: Reset selected problem and hint level when loading a new contest
+      // New contest: reset focus and hint level
       setSelectedProblem(null)
       setHintLevel(1)
       toast.success('Loaded: ' + data.contest)
@@ -155,22 +91,18 @@ export default function App() {
     }
   }
 
-  // ── FIX 2: Escalate hint level via the dedicated endpoint
   const handleEscalateHint = async () => {
-    if (hintLevel >= 3) {
+    if (hintLevel >= MAX_HINT_LEVEL) {
       toast('Already at max hint level (3)', { icon: '⚠️' })
       return
     }
     try {
-      if (isSignedIn) {
-        const token = await getToken()
-        setAuthToken(token)
-      }
+      await refreshToken()
       const data = await escalateHintLevel(currentSessionId)
       setHintLevel(data.hint_level)
       toast.success(`Hint level raised to ${data.hint_level}/3`)
 
-      // Inject a system message into chat so user sees the change
+      // Show the change in the chat
       setMessages(prev => [...prev, {
         role: 'assistant',
         content: hintLevel === 1
@@ -193,10 +125,7 @@ export default function App() {
     const text = input.trim()
     if (!text || loading || streaming) return
 
-    if (isSignedIn) {
-      const token = await getToken()
-      setAuthToken(token)
-    }
+    await refreshToken()
 
     const userMsg = { role: 'user', content: text }
     setMessages(prev => [...prev, userMsg])
@@ -245,7 +174,7 @@ export default function App() {
           setStreaming(false)
         }
       })
-      loadSessions()
+      sessions.reload()
     } catch (err) {
       setLoading(false)
       setStreaming(false)
@@ -276,14 +205,13 @@ export default function App() {
 
   const handleClear = async () => {
     await clearSession(currentSessionId).catch(() => {})
-    const newSession = newSessionId()
-    setCurrentSessionId(newSession)
+    setCurrentSessionId(newSessionId())
     setMessages([WELCOME])
     setContestData(null)
     setSelectedProblem(null)
     setContestInput('')
     setHintLevel(1)
-    loadSessions()
+    sessions.reload()
     toast('Session cleared')
   }
 
@@ -306,40 +234,24 @@ export default function App() {
   }
 
   const handleLoadDailyProblem = (daily) => {
-    const fakeContestData = {
-      platform: 'LeetCode',
-      contest: 'Daily Challenge',
-      problems: [daily.problem],
-    }
-
     setContestInput('daily')
-    setContestData(fakeContestData)
+    setContestData({ platform: 'LeetCode', contest: 'Daily Challenge', problems: [daily.problem] })
     setSelectedProblem(daily.problem)
     setHintLevel(1)
-
-    const welcomeMsg = {
+    setMessages([{
       role: 'assistant',
       content: `Got it — today's daily challenge is **${daily.problem.title}** (${daily.problem.difficulty}).\n\nWhat have you tried so far, or where are you getting stuck?`
-    }
-    setMessages([welcomeMsg])
-
+    }])
     toast.success("Daily problem loaded — let's go!")
   }
 
-  const handleKeyDown = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault()
-      handleSend()
-    }
+  const handleSelectProblem = (p) => {
+    setSelectedProblem(p)
+    setHintLevel(1)
+    toast.success('Focusing on Q' + p.number + ': ' + p.title)
   }
 
-  // ── Hint level badge colors
-  const hintColors = {
-    1: { bg: 'bg-green-900/40', border: 'border-green-700/50', text: 'text-green-400', label: 'Direction only' },
-    2: { bg: 'bg-yellow-900/40', border: 'border-yellow-700/50', text: 'text-yellow-400', label: 'Approach / pseudocode' },
-    3: { bg: 'bg-red-900/40', border: 'border-red-700/50', text: 'text-red-400', label: 'Partial code scaffold' },
-  }
-  const hintStyle = hintColors[hintLevel] || hintColors[1]
+  const showTyping = (loading || streaming) && !messages.some(m => m.role === 'assistant' && m._streaming)
 
   return (
     <div className="flex h-screen overflow-hidden bg-background text-foreground">
@@ -348,30 +260,7 @@ export default function App() {
       }} />
 
       <SignedOut>
-        <div className="flex h-screen w-full items-center justify-center gemini-bg">
-          <div className="text-center max-w-lg mx-auto px-6">
-            <h1 className="text-5xl font-semibold mb-4 tracking-tight">
-              <span className="welcome-gradient">Hello, coder.</span>
-            </h1>
-            <p className="text-muted-foreground text-lg mb-10">
-              Your Socratic mentor for competitive programming.
-            </p>
-            {isLoaded ? (
-              <SignInButton mode="modal">
-                <button
-                  className="px-8 py-3 rounded-full text-sm font-medium text-white transition-all hover:opacity-90"
-                  style={{ background: 'linear-gradient(135deg,#8ab4f8,#c084fc)' }}
-                >
-                  Get started
-                </button>
-              </SignInButton>
-            ) : (
-              <div className="flex justify-center p-4">
-                <Loader2 className="animate-spin text-blue-400" />
-              </div>
-            )}
-          </div>
-        </div>
+        <SignedOutLanding isLoaded={isLoaded} />
       </SignedOut>
 
       <SignedIn>
@@ -429,48 +318,22 @@ export default function App() {
 
             {/* Scrollable content */}
             <div className="flex-1 overflow-y-auto scrollbar-hide px-4">
-              {/* Mode toggle */}
-              <div className="mb-4">
-                <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-widest mb-2 px-2">Mode</p>
-                <div className="flex rounded-xl overflow-hidden bg-muted">
-                  <button
-                    onClick={() => setMode('socratic')}
-                    className={`flex-1 py-2 text-xs font-medium transition-all ${mode === 'socratic' ? 'text-white rounded-xl' : 'text-muted-foreground hover:text-foreground'}`}
-                    style={mode === 'socratic' ? { background: 'linear-gradient(135deg,#8ab4f8,#c084fc)' } : {}}
-                  >
-                    🧠 Mentor
-                  </button>
-                  <button
-                    onClick={() => setMode('explain')}
-                    className={`flex-1 py-2 text-xs font-medium transition-all ${mode === 'explain' ? 'text-white rounded-xl' : 'text-muted-foreground hover:text-foreground'}`}
-                    style={mode === 'explain' ? { background: 'linear-gradient(135deg,#fbbf24,#f59e0b)' } : {}}
-                  >
-                    💬 Explain
-                  </button>
-                </div>
-                {mode === 'explain' && (
-                  <p className="text-[10px] text-amber-400/80 mt-1.5 px-1">Direct explanations — concepts and code allowed</p>
-                )}
-                {mode === 'socratic' && (
-                  <p className="text-[10px] text-blue-400/80 mt-1.5 px-1">Guides you to the answer — no spoilers</p>
-                )}
-              </div>
+              <ModeToggle mode={mode} onChange={setMode} />
 
-              {/* Daily problem */}
               <div className="mb-4">
-                <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-widest mb-2 px-2">Daily</p>
+                <p className={SECTION_LABEL}>Daily</p>
                 <DailyCard onLoadProblem={handleLoadDailyProblem} authReady={isSignedIn} />
               </div>
 
-              {/* Contest */}
               <div className="mb-2">
-                <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-widest mb-2 px-2">Contest</p>
+                <p className={SECTION_LABEL}>Contest</p>
                 <div className="flex gap-2">
                   <input
                     value={contestInput}
                     onChange={e => setContestInput(e.target.value)}
                     onKeyDown={e => e.key === 'Enter' && handleContestLookup()}
                     placeholder="LC 435 or CF 950"
+                    maxLength={100}
                     className="flex-1 bg-muted rounded-xl px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none border border-transparent focus:border-border transition-all"
                   />
                   <button
@@ -478,6 +341,7 @@ export default function App() {
                     disabled={contestLoading}
                     className="p-2 rounded-xl transition-all disabled:opacity-40"
                     style={{ background: 'linear-gradient(135deg, #8ab4f8, #c084fc)' }}
+                    aria-label="Look up contest"
                   >
                     {contestLoading
                       ? <Loader2 size={14} className="animate-spin text-white" />
@@ -486,100 +350,22 @@ export default function App() {
                 </div>
               </div>
 
-              <ContestCard data={contestData} selectedProblem={selectedProblem}
-                onSelectProblem={p => {
-                  setSelectedProblem(p)
-                  setHintLevel(1)
-                  toast.success('Focusing on Q' + p.number + ': ' + p.title)
-                }} />
+              <ContestCard data={contestData} selectedProblem={selectedProblem} onSelectProblem={handleSelectProblem} />
 
               {selectedProblem && (
-                <div className="mt-4 pt-4 border-t border-border">
-                  <p className="text-xs text-muted-foreground mb-2 uppercase tracking-wide">Resources</p>
-                  <div className="flex gap-2 flex-wrap">
-                    {selectedProblem.url && (
-                      <a
-                        href={selectedProblem.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex items-center gap-1.5 text-xs px-3 py-1.5 bg-accent hover:bg-muted border border-border rounded-lg text-foreground transition-colors"
-                      >
-                        <ExternalLink size={11} /> Problem
-                      </a>
-                    )}
-                    {selectedProblem.editorial_url && (
-                      <a
-                        href={selectedProblem.editorial_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex items-center gap-1.5 text-xs px-3 py-1.5 bg-accent hover:bg-muted border border-border rounded-lg text-foreground transition-colors"
-                      >
-                        <BookOpen size={11} /> Editorial
-                      </a>
-                    )}
-                  </div>
-                  {videosLoading ? (
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground mt-2">
-                      <Loader2 size={12} className="animate-spin" /> Finding videos...
-                    </div>
-                  ) : sidebarVideos.length > 0 ? (
-                    <VideoCards videos={sidebarVideos} />
-                  ) : (
-                    <p className="text-xs text-muted-foreground mt-2">No curated videos found for this problem yet.</p>
-                  )}
-                </div>
+                <>
+                  <ProblemResources problem={selectedProblem} videos={videos} videosLoading={videosLoading} />
+                  <HintLevelCard hintLevel={hintLevel} onEscalate={handleEscalateHint} />
+                </>
               )}
 
-              {/* Hint level */}
-              {selectedProblem && (
-                <div className={`mt-3 px-3 py-2.5 rounded-xl border ${hintStyle.bg} ${hintStyle.border}`}>
-                  <div className="flex items-center justify-between mb-1">
-                    <p className="text-xs text-muted-foreground">Hint level</p>
-                    <span className={`text-xs font-medium ${hintStyle.text}`}>{hintLevel} / 3</span>
-                  </div>
-                  <p className={`text-xs ${hintStyle.text} mb-2`}>{hintStyle.label}</p>
-                  {hintLevel < 3 && (
-                    <button
-                      onClick={handleEscalateHint}
-                      className="w-full flex items-center justify-center gap-1.5 text-xs py-1.5 rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
-                    >
-                      <ChevronUp size={12} />
-                      I'm really stuck — give more
-                    </button>
-                  )}
-                  {hintLevel === 3 && (
-                    <p className="text-xs text-muted-foreground text-center">Max hints unlocked</p>
-                  )}
-                </div>
-              )}
-
-              {/* Recent sessions */}
-              <div className="mt-4">
-                <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-widest mb-2 px-2">Recent</p>
-                <div className="space-y-0.5">
-                  {sessionsList.map(s => {
-                    const title = s.title || 'Empty session'
-                    const isActive = currentSessionId === s.session_key
-                    return (
-                      <button
-                        key={s.session_key}
-                        onClick={() => handleSelectSession(s.session_key)}
-                        className={`nav-item w-full text-left px-3 py-2.5 text-xs truncate transition-all ${isActive ? 'active' : 'text-muted-foreground'}`}
-                      >
-                        {title}
-                      </button>
-                    )
-                  })}
-                  {sessionsCursor && (
-                    <button
-                      onClick={loadMoreSessions}
-                      className="w-full text-left px-3 py-2 text-[11px] text-muted-foreground hover:text-foreground"
-                    >
-                      Load more…
-                    </button>
-                  )}
-                </div>
-              </div>
+              <SessionList
+                sessions={sessions.sessions}
+                currentSessionId={currentSessionId}
+                onSelect={handleSelectSession}
+                hasMore={sessions.hasMore}
+                onLoadMore={sessions.loadMore}
+              />
             </div>
 
             {/* Bottom bar */}
@@ -603,7 +389,7 @@ export default function App() {
 
             {/* Resize handle */}
             <div
-              onMouseDown={handleResizeStart}
+              onMouseDown={startResize}
               className="absolute top-0 right-0 h-full w-1 cursor-col-resize group"
               style={{ background: 'transparent' }}
             >
@@ -629,72 +415,25 @@ export default function App() {
               </div>
             </div>
 
-            {/* Message list — centered */}
+            {/* Message list */}
             <div className="flex-1 overflow-y-auto scrollbar-hide py-8">
               <div className="max-w-3xl mx-auto px-6 space-y-8">
                 {messages.map((msg, i) => (
-                  <MessageBubble key={i} msg={msg} />
+                  <MessageBubble key={msg.id || i} msg={msg} />
                 ))}
-                {(loading || streaming) && !messages.some(m => m.role === 'assistant' && m._streaming) && (
-                  <div className="flex gap-3 items-end msg-appear">
-                    <div
-                      className="w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center"
-                      style={{ background: 'linear-gradient(135deg,#8ab4f8,#c084fc)' }}
-                    >
-                      <Bot size={14} className="text-white" />
-                    </div>
-                    <div
-                      className="flex gap-1.5 items-center px-4 py-3 rounded-2xl"
-                      style={{ background: 'rgba(255,255,255,0.06)' }}
-                    >
-                      {[0, 1, 2].map(j => (
-                        <div
-                          key={j}
-                          className="w-2 h-2 rounded-full"
-                          style={{ background: '#8ab4f8', animation: 'typingBounce 1.2s ease-in-out infinite', animationDelay: `${j * 200}ms` }}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                )}
+                {showTyping && <TypingIndicator />}
                 <div ref={bottomRef} />
               </div>
             </div>
 
-            {/* Floating pill input — centered */}
-            <div className="pb-6 pt-2 px-6">
-              <div className="max-w-3xl mx-auto">
-                <div className="input-pill flex gap-3 items-end px-5 py-3.5">
-                  <textarea
-                    ref={textareaRef}
-                    value={input}
-                    onChange={e => setInput(e.target.value)}
-                    onKeyDown={handleKeyDown}
-                    placeholder={mode === 'explain'
-                      ? "Ask me to explain any concept..."
-                      : "Tell me what you tried, where you got stuck..."}
-                    rows={1}
-                    className="flex-1 bg-transparent text-sm placeholder:text-muted-foreground focus:outline-none resize-none leading-relaxed text-foreground"
-                    style={{ minHeight: '24px', maxHeight: '120px' }}
-                    onInput={e => {
-                      e.target.style.height = 'auto'
-                      e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px'
-                    }}
-                  />
-                  <button
-                    onClick={handleSend}
-                    disabled={!input.trim() || loading || streaming}
-                    className="flex-shrink-0 w-9 h-9 rounded-full flex items-center justify-center transition-all disabled:opacity-30"
-                    style={{ background: 'linear-gradient(135deg,#8ab4f8,#c084fc)' }}
-                  >
-                    <Send size={15} className="text-white" />
-                  </button>
-                </div>
-                <p className="text-[10px] text-muted-foreground text-center mt-2 tracking-wide">
-                  Enter to send · Shift+Enter for newline
-                </p>
-              </div>
-            </div>
+            <ChatInput
+              value={input}
+              onChange={setInput}
+              onSend={handleSend}
+              disabled={loading || streaming}
+              mode={mode}
+              textareaRef={textareaRef}
+            />
           </main>
         </div>
         <SettingsPanel isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />
