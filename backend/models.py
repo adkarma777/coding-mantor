@@ -34,6 +34,9 @@ class Session(Base):
     # messages.seq of the last user message when the hint level was last raised;
     # a further raise needs a newer user message (hints are earned).
     hint_escalated_after_seq: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    # Problem number the user last focused on (e.g. "3" or "B"); restored with
+    # the session, and a change resets the hint level.
+    focused_problem: Mapped[str | None] = mapped_column(String(10), nullable=True)
     summary: Mapped[str] = mapped_column(Text, default="", nullable=False, server_default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())

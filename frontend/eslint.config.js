@@ -18,4 +18,9 @@ export default defineConfig([
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
   },
+  {
+    // Node-side helper scripts (CommonJS), not browser code.
+    files: ['generate_pdf.js'],
+    languageOptions: { globals: globals.node, sourceType: 'commonjs' },
+  },
 ])

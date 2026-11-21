@@ -82,6 +82,10 @@ export const listSessions = (cursor = null) =>
 export const escalateHintLevel = (session_id) =>
   api.post(`/api/session/${session_id}/hint-level`, {}).then(r => r.data)
 
+// Lowering is always allowed (raising goes through escalateHintLevel).
+export const resetHintLevel = (session_id) =>
+  api.post(`/api/session/${session_id}/hint-level`, { level: 1 }).then(r => r.data)
+
 export const fetchResources = (payload) =>
   api.post('/api/resources', payload).then(r => r.data)
 

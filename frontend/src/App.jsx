@@ -13,7 +13,7 @@ import HintLevelCard, { MAX_HINT_LEVEL } from './components/HintLevelCard'
 import SessionList from './components/SessionList'
 import TypingIndicator from './components/TypingIndicator'
 import ChatInput from './components/ChatInput'
-import { sendMessageStream, lookupContest, clearSession, setAuthToken, getSession, escalateHintLevel } from './api/client'
+import { sendMessageStream, lookupContest, clearSession, setAuthToken, getSession, escalateHintLevel, resetHintLevel } from './api/client'
 import { useAuthContext } from './auth/AuthProvider'
 import { useSessions } from './hooks/useSessions'
 import { useProblemVideos } from './hooks/useProblemVideos'
@@ -73,6 +73,15 @@ export default function App() {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages, loading])
 
+  // New problem/contest: hints start over. Lower the server-side level too,
+  // otherwise the badge says 1 while the mentor still answers at the old level.
+  const startHintsOver = () => {
+    if (hintLevel > 1) {
+      refreshToken().then(() => resetHintLevel(currentSessionId)).catch(() => {})
+    }
+    setHintLevel(1)
+  }
+
   const handleContestLookup = async () => {
     if (!contestInput.trim()) return
     setContestLoading(true)
@@ -82,7 +91,7 @@ export default function App() {
       setContestData(data)
       // New contest: reset focus and hint level
       setSelectedProblem(null)
-      setHintLevel(1)
+      startHintsOver()
       toast.success('Loaded: ' + data.contest)
     } catch (e) {
       toast.error(e.response?.data?.detail || 'Contest not found')
@@ -105,7 +114,7 @@ export default function App() {
       // Show the change in the chat
       setMessages(prev => [...prev, {
         role: 'assistant',
-        content: hintLevel === 1
+        content: data.hint_level === 2
           ? `Okay, I'll give you a bit more. I can now describe the approach — but still no code. What have you tried so far?`
           : `Alright — I'll show you a code scaffold with blanks. You fill in the key parts. What's your first guess for the structure?`,
         model: 'system'
@@ -223,7 +232,10 @@ export default function App() {
       const data = await getSession(sessionKey)
       setMessages(data.conversation?.length ? data.conversation : [WELCOME])
       setContestData(data.contest_data || null)
-      setSelectedProblem(null)
+      const focused = data.focused_problem
+        ? data.contest_data?.problems?.find(p => String(p.number) === String(data.focused_problem))
+        : null
+      setSelectedProblem(focused || null)
       setContestInput(data.contest_data?.contest || '')
       setHintLevel(data.hint_level || 1)
     } catch {
@@ -234,9 +246,14 @@ export default function App() {
   }
 
   const handleLoadDailyProblem = (daily) => {
+    // The chat is replaced, so start a fresh server session too (otherwise the
+    // mentor would still see the previous conversation). The backend resolves
+    // "daily" to today's problem, statement included. Number "1" matches it.
+    const problem = { ...daily.problem, number: '1' }
+    setCurrentSessionId(newSessionId())
     setContestInput('daily')
-    setContestData({ platform: 'LeetCode', contest: 'Daily Challenge', problems: [daily.problem] })
-    setSelectedProblem(daily.problem)
+    setContestData({ platform: 'LeetCode', contest: 'Daily Challenge', problems: [problem] })
+    setSelectedProblem(problem)
     setHintLevel(1)
     setMessages([{
       role: 'assistant',
@@ -246,8 +263,8 @@ export default function App() {
   }
 
   const handleSelectProblem = (p) => {
+    if (String(p.number) !== String(selectedProblem?.number)) startHintsOver()
     setSelectedProblem(p)
-    setHintLevel(1)
     toast.success('Focusing on Q' + p.number + ': ' + p.title)
   }
 

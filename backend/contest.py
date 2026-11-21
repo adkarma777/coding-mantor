@@ -326,6 +326,33 @@ async def fetch_daily_question() -> dict:
     }
 
 
+DAILY_CONTEST_INPUT = "daily"
+
+
+async def build_daily_contest(daily: dict) -> dict:
+    """Turn a fetch_daily_question() result into contest-shaped data (one
+    problem, number "1") with its statement, so chat can use it as context.
+    Cached per UTC date."""
+    date_key = int(daily["date"].replace("-", ""))
+    cached = await get_cached_contest("leetcode-daily", date_key)
+    if cached:
+        return cached
+    problem = dict(daily["problem"], number="1")
+    if problem.get("slug"):
+        async with httpx.AsyncClient(timeout=10) as client:
+            detail = await _fetch_question_detail(client, problem["slug"])
+        problem["content"] = _clean_html(detail.get("content") or "")
+        problem["example_testcases"] = detail.get("exampleTestcases") or ""
+    data = {
+        "platform": "LeetCode",
+        "contest": "Daily Challenge",
+        "contest_id": date_key,
+        "problems": [problem],
+    }
+    await set_cached_contest("leetcode-daily", date_key, data)
+    return data
+
+
 def seconds_until_midnight_utc() -> int:
     now = datetime.datetime.utcnow()
     midnight = (now + datetime.timedelta(days=1)).replace(
@@ -346,7 +373,8 @@ def build_contest_context(contest_data, problem_number: int | None = None) -> st
     if not isinstance(contest_data, dict):
         contest_data = contest_data.model_dump()
 
-    lines = [f"Contest: {contest_data['contest']} ({contest_data['platform']})"]
+    platform = contest_data.get("platform")
+    lines = [f"Contest: {contest_data.get('contest', 'Unknown')}" + (f" ({platform})" if platform else "")]
     lines.append("Problems:")
     focused = None
     for p in contest_data.get("problems", []):

@@ -99,7 +99,7 @@ export default function MessageBubble({ msg }) {
           )}
         </div>
         {msg.videos && <VideoCards videos={msg.videos} />}
-        {msg.model && (
+        {msg.model && msg.model !== 'system' && (
           <span className="text-[10px] text-muted-foreground mt-2 block">{msg.model}</span>
         )}
       </div>

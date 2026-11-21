@@ -42,7 +42,10 @@ from llm_router import (
     _approx_tokens,
 )
 from services.usage_service import record_usage
-from contest import parse_contest_input, fetch_leetcode_contest, fetch_codeforces_contest, build_contest_context, fetch_daily_question, seconds_until_midnight_utc
+from contest import (
+    parse_contest_input, fetch_leetcode_contest, fetch_codeforces_contest, build_contest_context,
+    fetch_daily_question, seconds_until_midnight_utc, build_daily_contest, DAILY_CONTEST_INPUT,
+)
 from youtube_search import search_for_problem, get_problem_resources
 from cache import (
     get_resources_cache, set_resources_cache, get_daily_cache, set_daily_cache,
@@ -120,10 +123,7 @@ async def contest_lookup(req: ContestLookupRequest, _: None = Depends(public_rat
     if not parsed:
         raise HTTPException(400, "Could not parse contest. Try 'LC weekly 435' or 'CF 950'")
 
-    if parsed["platform"] == "leetcode":
-        data = await fetch_leetcode_contest(parsed["number"])
-    else:
-        data = await fetch_codeforces_contest(parsed["number"])
+    data = await fetch_parsed_contest(parsed)
 
     if isinstance(data, dict) and "error" in data:
         raise HTTPException(404, data["error"])
@@ -133,18 +133,48 @@ async def contest_lookup(req: ContestLookupRequest, _: None = Depends(public_rat
 
 @app.get("/api/daily")
 async def get_daily_question(_: None = Depends(public_rate_limit)):
-    cached = await get_daily_cache()
-    if cached:
-        return {**cached, "cached": True}
-
-    data = await fetch_daily_question()
+    data, was_cached = await cached_daily_question()
     if "error" in data:
         raise HTTPException(404, data["error"])
+    return {**data, "cached": was_cached}
 
-    ttl = seconds_until_midnight_utc()
-    await set_daily_cache(data, ttl)
 
-    return {**data, "cached": False}
+async def cached_daily_question() -> tuple[dict, bool]:
+    cached = await get_daily_cache()
+    if cached:
+        return cached, True
+    data = await fetch_daily_question()
+    if "error" not in data:
+        await set_daily_cache(data, seconds_until_midnight_utc())
+    return data, False
+
+
+async def fetch_parsed_contest(parsed: dict):
+    """Contest data (or {"error": ...}) for a parse_contest_input() result."""
+    if parsed["platform"] == "leetcode":
+        return await fetch_leetcode_contest(parsed["number"], parsed.get("type", "weekly"))
+    return await fetch_codeforces_contest(parsed["number"])
+
+
+async def resolve_contest_input(contest_input: str) -> dict | None:
+    """Contest-shaped dict for 'LC 435' / 'CF 950' / 'daily', or None."""
+    text_in = contest_input.strip()
+    if text_in.lower() == DAILY_CONTEST_INPUT:
+        daily, _ = await cached_daily_question()
+        if "error" in daily:
+            return None
+        try:
+            return await build_daily_contest(daily)
+        except Exception as e:
+            logger.warning("Daily contest context failed: %s", e)
+            return None
+    parsed = parse_contest_input(text_in)
+    if not parsed:
+        return None
+    data = await fetch_parsed_contest(parsed)
+    if isinstance(data, dict):
+        return None if "error" in data else data
+    return data.model_dump()
 
 
 @app.post("/api/resources", response_model=ResourcesResponse)
@@ -194,20 +224,23 @@ async def _prepare_chat(req: ChatRequest, db: AsyncSession, user_id: str):
     if session.user_id != user.id:
         raise HTTPException(403, "Access forbidden: session belongs to another user")
 
-    if req.contest_input:
-        parsed = parse_contest_input(req.contest_input)
-        if parsed:
-            if parsed["platform"] == "leetcode":
-                contest_data = await fetch_leetcode_contest(parsed["number"])
-            else:
-                contest_data = await fetch_codeforces_contest(parsed["number"])
+    prev_contest = (session.contest_data or {}).get("contest")
+    contest_data = await resolve_contest_input(req.contest_input) if req.contest_input else None
+    if contest_data is None and session.contest_data and req.problem_number:
+        # Restored session (the input box shows the contest title, which isn't
+        # parseable): re-focus the contest we already stored.
+        contest_data = session.contest_data
+    if contest_data is not None:
+        await update_session_context(
+            db, session, build_contest_context(contest_data, req.problem_number), contest_data
+        )
 
-            if not (isinstance(contest_data, dict) and "error" in contest_data):
-                await update_session_context(
-                    db, session,
-                    build_contest_context(contest_data, req.problem_number),
-                    contest_data.model_dump() if not isinstance(contest_data, dict) else contest_data
-                )
+    new_contest = contest_data is not None and prev_contest is not None and contest_data.get("contest") != prev_contest
+    if req.problem_number and (req.problem_number != session.focused_problem or new_contest):
+        # New problem: hints start over (lowering is always allowed).
+        if (session.focused_problem is not None or new_contest) and session.hint_level > 1:
+            await set_hint_level(db, session, 1)
+        session.focused_problem = req.problem_number
 
     if req.escalate_hint:
         try:
@@ -365,6 +398,7 @@ async def get_session(
         "conversation": conversation,
         "contest_data": session.contest_data,
         "hint_level": session.hint_level,
+        "focused_problem": session.focused_problem,
     }
 
 
