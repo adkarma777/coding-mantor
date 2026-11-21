@@ -11,3 +11,4 @@ redis
 alembic
 python-jose[cryptography]
 google-genai
+sentry-sdk[fastapi]

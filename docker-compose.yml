@@ -62,6 +62,7 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      target: build          # node stage (the final stage is nginx, for prod)
     container_name: coding-mentor-frontend
     environment:
       VITE_API_URL: http://localhost:8000

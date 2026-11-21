@@ -44,6 +44,15 @@ class Settings(BaseSettings):
     # all requests are treated as a shared "dev_guest_user".
     debug: bool = False
 
+    # CORS: comma-separated frontend origins allowed to call the API.
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000"
+
+    # Observability
+    log_level: str = "INFO"
+    sentry_dsn: str = ""                       # empty = Sentry disabled
+    sentry_environment: str = "development"
+    sentry_traces_sample_rate: float = 0.0     # 0.0-1.0 performance tracing
+
     # Rate limiting
     rate_limit_enabled: bool = True
     rate_limit_chat_per_minute: int = 10      # per user

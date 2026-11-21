@@ -1,7 +1,28 @@
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
+// PrismLight + explicit languages: the full Prism build bundles ~300 grammars
+// (most of the old 1.1 MB bundle). Unregistered languages render unhighlighted.
+import { PrismLight as SyntaxHighlighter } from 'react-syntax-highlighter'
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism'
+import python from 'react-syntax-highlighter/dist/esm/languages/prism/python'
+import cpp from 'react-syntax-highlighter/dist/esm/languages/prism/cpp'
+import c from 'react-syntax-highlighter/dist/esm/languages/prism/c'
+import java from 'react-syntax-highlighter/dist/esm/languages/prism/java'
+import javascript from 'react-syntax-highlighter/dist/esm/languages/prism/javascript'
+import typescript from 'react-syntax-highlighter/dist/esm/languages/prism/typescript'
+import go from 'react-syntax-highlighter/dist/esm/languages/prism/go'
+import rust from 'react-syntax-highlighter/dist/esm/languages/prism/rust'
+import kotlin from 'react-syntax-highlighter/dist/esm/languages/prism/kotlin'
+import csharp from 'react-syntax-highlighter/dist/esm/languages/prism/csharp'
+import bash from 'react-syntax-highlighter/dist/esm/languages/prism/bash'
+import json from 'react-syntax-highlighter/dist/esm/languages/prism/json'
+
+const LANGUAGES = {
+  python, py: python, cpp, 'c++': cpp, c, java, javascript, js: javascript,
+  typescript, ts: typescript, go, rust, rs: rust, kotlin, kt: kotlin,
+  csharp, cs: csharp, bash, sh: bash, shell: bash, json,
+}
+Object.entries(LANGUAGES).forEach(([name, grammar]) => SyntaxHighlighter.registerLanguage(name, grammar))
 import VideoCards from './VideoCards'
 import { Bot } from 'lucide-react'
 

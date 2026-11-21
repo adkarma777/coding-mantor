@@ -5,7 +5,7 @@ from fastapi.responses import StreamingResponse
 from typing import Optional
 import json
 
-from database import init_db, get_db, close_redis, async_session_maker
+from database import init_db, get_db, close_redis, async_session_maker, engine
 from models import User, Session as SessionModel
 from services.session_service import (
     get_or_create_user,
@@ -27,8 +27,11 @@ from services.session_service import (
 from auth import get_current_user_id
 from rate_limiter import chat_rate_limit, api_rate_limit, public_rate_limit
 from config import settings
+from observability import setup_logging, setup_sentry
 import logging
 
+setup_logging(settings.log_level)
+setup_sentry(settings)
 logger = logging.getLogger(__name__)
 from llm_router import (
     get_mentor_response,
@@ -43,7 +46,7 @@ from contest import parse_contest_input, fetch_leetcode_contest, fetch_codeforce
 from youtube_search import search_for_problem, get_problem_resources
 from cache import get_resources_cache, set_resources_cache, get_daily_cache, set_daily_cache, get_redis
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, update
+from sqlalchemy import select, update, text
 from schemas import ContestLookupRequest, ContestResponse, ChatRequest, ChatResponse, SessionResponse, HintLevelRequest, HintLevelResponse, ResourcesRequest, ResourcesResponse, SessionPage, SESSION_KEY_PATTERN
 
 
@@ -74,13 +77,9 @@ async def validation_exception_handler(request, exc):
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-    ],
-    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
+    allow_origins=[o.strip().rstrip("/") for o in settings.cors_origins.split(",") if o.strip()],
+    # Any localhost port only in debug (Vite may pick another port).
+    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?" if settings.debug else None,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -90,7 +89,25 @@ app.add_middleware(
 
 @app.get("/health")
 def health():
+    """Liveness: the process is up. Cheap; used by container healthchecks."""
     return {"status": "ok", "message": "Coding Mentor Bot is live 🚀"}
+
+
+@app.get("/ready")
+async def ready():
+    """Readiness: dependencies reachable. 503 takes the instance out of rotation."""
+    checks = {}
+    try:
+        async with engine.connect() as conn:
+            await conn.execute(text("SELECT 1"))
+        checks["database"] = "ok"
+    except Exception as e:
+        logger.error("Readiness: database check failed: %s", e)
+        checks["database"] = "error"
+    redis_client = await get_redis()
+    checks["redis"] = "ok" if redis_client is not None else "unavailable (memory fallback)"
+    status = 200 if checks["database"] == "ok" else 503
+    return JSONResponse(status_code=status, content={"status": "ok" if status == 200 else "degraded", **checks})
 
 
 @app.post("/api/contest/lookup", response_model=ContestResponse)
