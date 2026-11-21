@@ -1,5 +1,5 @@
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, func
 from models import Session, User, Message
 import uuid
 from typing import Optional, List, Dict, Any, Union
@@ -137,17 +137,46 @@ async def update_session_context(
 MAX_HINT_LEVEL = 3
 
 
+class HintEscalationError(Exception):
+    """Escalation refused; the message is safe to show to the user."""
+
+
+async def _last_user_seq(db: AsyncSession, session_id: uuid.UUID) -> Optional[int]:
+    return (await db.execute(
+        select(func.max(Message.seq)).where(Message.session_id == session_id, Message.role == "user")
+    )).scalar()
+
+
 async def escalate_hint_level(db: AsyncSession, session: Session) -> Session:
-    """Bump hint_level by one, capped at MAX_HINT_LEVEL."""
-    if session.hint_level < MAX_HINT_LEVEL:
-        session.hint_level = session.hint_level + 1
-        await db.flush()
+    """Raise hint_level by exactly one.
+
+    The Socratic contract: hints are earned. The user must have sent at least
+    one message at the current level since the last escalation, and levels can
+    only go up one at a time. Raises HintEscalationError otherwise.
+    """
+    if session.hint_level >= MAX_HINT_LEVEL:
+        raise HintEscalationError("You're already at the maximum hint level.")
+    last_user = await _last_user_seq(db, session.id)
+    if last_user is None or (
+        session.hint_escalated_after_seq is not None and last_user <= session.hint_escalated_after_seq
+    ):
+        raise HintEscalationError(
+            "Tell the mentor what you tried at this hint level before asking for a bigger hint."
+        )
+    session.hint_level += 1
+    session.hint_escalated_after_seq = last_user
+    await db.flush()
     return session
 
 
 async def set_hint_level(db: AsyncSession, session: Session, level: int) -> Session:
-    """Set hint_level directly, clamped to [1, MAX_HINT_LEVEL]."""
-    session.hint_level = max(1, min(MAX_HINT_LEVEL, level))
+    """Lower the hint level freely; raising goes through escalate_hint_level()."""
+    level = max(1, min(MAX_HINT_LEVEL, int(level)))
+    if level > session.hint_level:
+        if level != session.hint_level + 1:
+            raise HintEscalationError("Hint levels go up one step at a time.")
+        return await escalate_hint_level(db, session)
+    session.hint_level = level
     await db.flush()
     return session
 

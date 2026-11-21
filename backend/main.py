@@ -20,6 +20,7 @@ from services.session_service import (
     escalate_hint_level,
     set_hint_level,
     should_summarize,
+    HintEscalationError,
     update_session_summary,
 )
 from auth import get_current_user_id
@@ -187,7 +188,10 @@ async def _prepare_chat(req: ChatRequest, db: AsyncSession, user_id: str):
                 )
 
     if req.escalate_hint:
-        await escalate_hint_level(db, session)
+        try:
+            await escalate_hint_level(db, session)
+        except HintEscalationError as e:
+            logger.info("Hint escalation refused for session %s: %s", session.session_key, e)
 
     # Extract focused problem AFTER contest context is updated
     focused_problem = get_focused_problem(session, req.problem_number)
@@ -366,14 +370,25 @@ async def bump_hint_level(
     db: AsyncSession = Depends(get_db),
     user_id: str = Depends(get_current_user_id),
 ):
+    """Raise by one (empty body) or set {"level": n}. Raising is earned: one
+    level at a time, with a user message at the current level first (409)."""
     user = await get_or_create_user(db, user_id)
-    session = await get_or_create_session(db, user, session_id)
+    session = await get_session_by_key(db, session_id)
+    if not session:
+        raise HTTPException(404, "Session not found — send a message first.")
     if session.user_id != user.id:
         raise HTTPException(403, "Access forbidden: session belongs to another user")
-    if body and "level" in body:
-        await set_hint_level(db, session, int(body["level"]))
-    else:
-        await escalate_hint_level(db, session)
+    try:
+        if body and "level" in body:
+            try:
+                level = int(body["level"])
+            except (TypeError, ValueError):
+                raise HTTPException(422, "level must be an integer")
+            await set_hint_level(db, session, level)
+        else:
+            await escalate_hint_level(db, session)
+    except HintEscalationError as e:
+        raise HTTPException(409, str(e))
     return {"hint_level": session.hint_level}
 
 

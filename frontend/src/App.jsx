@@ -162,8 +162,14 @@ export default function App() {
           : `Alright — I'll show you a code scaffold with blanks. You fill in the key parts. What's your first guess for the structure?`,
         model: 'system'
       }])
-    } catch {
-      toast.error('Failed to escalate hint level')
+    } catch (e) {
+      const status = e.response?.status
+      const detail = e.response?.data?.detail
+      if ((status === 409 || status === 404) && typeof detail === 'string') {
+        toast(detail, { icon: '🤔', duration: 5000 })
+      } else {
+        toast.error('Failed to escalate hint level')
+      }
     }
   }
 
