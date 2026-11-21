@@ -1,10 +1,29 @@
-import asyncio
+"""LLM routing: Socratic prompts + multi-provider fallback (Gemini, Claude, GPT).
+
+Design:
+- One shared async client per provider, with timeouts and SDK retries.
+- Every provider is implemented once, as a stream; the blocking API just
+  collects the stream.
+- Fallback to the next provider happens ONLY if nothing has been emitted yet.
+  A provider that fails mid-stream ends the reply with an interruption notice
+  instead of restarting (which used to duplicate text).
+- Token usage is captured per call (LLMResult) so callers can log cost.
+- Prompt caching: explicit for Claude (top-level cache_control); Gemini and
+  OpenAI cache long shared prefixes automatically.
+"""
+import logging
+import time
+from dataclasses import dataclass, field
+from typing import AsyncGenerator, AsyncIterator, Callable, Optional
+
 import anthropic
 import openai
-from config import settings
-from typing import AsyncGenerator
 from google import genai
 from google.genai import types
+
+from config import settings
+
+logger = logging.getLogger(__name__)
 
 
 # ── FIX 3: Much stronger Socratic rules — Gemini was ignoring the old ones
@@ -162,7 +181,11 @@ def build_messages(
     else:
         messages.extend(conversation)
 
-    return messages
+    # Provider APIs accept only role/content; DB rows also carry id/model/created_at.
+    return [
+        {"role": "assistant" if m.get("role") == "assistant" else "user", "content": m.get("content") or ""}
+        for m in messages
+    ]
 
 
 # ── Summarization: collapse a long convo into 3 sentences. Tries Claude → Gemini → GPT.
@@ -175,240 +198,239 @@ SUMMARY_PROMPT = (
 )
 
 
-async def summarize_conversation(messages: list[dict]) -> str:
-    """Generate a 3-sentence summary. Falls back across providers. Returns '' on total failure."""
-    if not messages:
-        return ""
-
-    transcript = "\n".join(
-        f"{m.get('role', 'user').upper()}: {m.get('content', '')}" for m in messages
-    )
-    prompt = f"{SUMMARY_PROMPT}\n\nConversation:\n{transcript}"
-    user_msg = [{"role": "user", "content": prompt}]
-
-    if settings.anthropic_api_key:
-        try:
-            client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
-            resp = client.messages.create(
-                model="claude-sonnet-4-6",
-                max_tokens=200,
-                messages=user_msg
-            )
-            return resp.content[0].text.strip()
-        except Exception as e:
-            print(f"Summary via Sonnet failed: {e}")
-
-    if settings.gemini_api_key:
-        try:
-            client = genai.Client(api_key=settings.gemini_api_key)
-            resp = client.models.generate_content(
-                model="gemini-2.5-flash",
-                contents=[types.Content(
-                    role="user",
-                    parts=[types.Part.from_text(text=prompt)]
-                )],
-                config=types.GenerateContentConfig(max_output_tokens=200),
-            )
-            return (resp.text or "").strip()
-        except Exception as e:
-            print(f"Summary via Gemini failed: {e}")
-
-    if settings.openai_api_key:
-        try:
-            client = openai.OpenAI(api_key=settings.openai_api_key)
-            resp = client.chat.completions.create(
-                model="gpt-4o-mini",
-                max_tokens=200,
-                messages=user_msg
-            )
-            return resp.choices[0].message.content.strip()
-        except Exception as e:
-            print(f"Summary via GPT failed: {e}")
-
-    return ""
 
 
-# ── All model functions updated to accept and pass focused_problem
+# ══════════════════════════════════════════════════════════════════════════════
+# Providers
+# ══════════════════════════════════════════════════════════════════════════════
 
-async def stream_with_sonnet(
-    conversation: list[dict],
-    contest_context: str = "",
-    hint_level: int = 1,
-    focused_problem: str = "",
-    summary: str = "",
-    mode: str = "socratic",
-) -> AsyncGenerator[str, None]:
-    client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
-    messages = build_messages(conversation, contest_context, focused_problem, summary)
-    async with client.messages.stream(
-        model="claude-sonnet-4-6",
-        max_tokens=512,
-        system=build_system_prompt(hint_level, mode),
-        messages=messages
+@dataclass
+class LLMResult:
+    """Outcome of one LLM call. Token counts are split by billing rate."""
+    reply: str = ""
+    provider: str = "none"
+    model: str = "none"
+    input_tokens: int = 0          # uncached input, full price
+    cache_read_tokens: int = 0     # input served from cache
+    cache_write_tokens: int = 0    # input written to cache (Claude only)
+    output_tokens: int = 0         # includes Gemini "thinking" tokens
+    latency_ms: int = 0
+    interrupted: bool = False      # provider failed after partial output
+    errors: list[str] = field(default_factory=list)  # failed attempts, for logging
+
+    @property
+    def estimated_cost_usd(self) -> float:
+        return estimate_cost(self.model, self.input_tokens, self.output_tokens,
+                             self.cache_read_tokens, self.cache_write_tokens)
+
+
+# USD per 1M tokens: (input, output, cache_read, cache_write).
+# Claude prices are Anthropic list prices; Gemini/OpenAI are approximate —
+# verify against the provider pricing pages and update here when they change.
+MODEL_PRICES: dict[str, tuple[float, float, float, float]] = {
+    "claude-sonnet-4-6": (3.00, 15.00, 0.30, 3.75),
+    "claude-sonnet-5-5": (2.00, 10.00, 0.10, 2.50),
+    "claude-haiku-5-5": (0.10, 0.50, 0.01, 0.125),
+    "gemini-2.5-flash": (0.30, 2.50, 0.075, 0.0),
+    "gpt-4o-mini": (0.15, 0.60, 0.075, 0.0),
+}
+
+
+def estimate_cost(model: str, input_tokens: int, output_tokens: int,
+                  cache_read_tokens: int = 0, cache_write_tokens: int = 0) -> float:
+    p = MODEL_PRICES.get(model)
+    if not p:
+        return 0.0
+    return (input_tokens * p[0] + output_tokens * p[1]
+            + cache_read_tokens * p[2] + cache_write_tokens * p[3]) / 1_000_000
+
+
+# ── Shared clients (created lazily, reused across requests) ───────────────────
+_anthropic_client: Optional[anthropic.AsyncAnthropic] = None
+_openai_client: Optional[openai.AsyncOpenAI] = None
+_gemini_client: Optional[genai.Client] = None
+
+
+def _anthropic() -> anthropic.AsyncAnthropic:
+    global _anthropic_client
+    if _anthropic_client is None:
+        _anthropic_client = anthropic.AsyncAnthropic(
+            api_key=settings.anthropic_api_key,
+            timeout=settings.llm_timeout_seconds,
+            max_retries=settings.llm_max_retries,
+        )
+    return _anthropic_client
+
+
+def _openai() -> openai.AsyncOpenAI:
+    global _openai_client
+    if _openai_client is None:
+        _openai_client = openai.AsyncOpenAI(
+            api_key=settings.openai_api_key,
+            timeout=settings.llm_timeout_seconds,
+            max_retries=settings.llm_max_retries,
+        )
+    return _openai_client
+
+
+def _gemini() -> genai.Client:
+    global _gemini_client
+    if _gemini_client is None:
+        _gemini_client = genai.Client(
+            api_key=settings.gemini_api_key,
+            http_options=types.HttpOptions(timeout=int(settings.llm_timeout_seconds * 1000)),
+        )
+    return _gemini_client
+
+
+# A provider stream yields text and fills `usage` (an LLMResult) when done.
+ProviderStream = Callable[[str, list[dict], int, "LLMResult"], AsyncIterator[str]]
+
+
+async def _stream_anthropic(system: str, messages: list[dict], max_tokens: int,
+                            usage: LLMResult) -> AsyncIterator[str]:
+    async with _anthropic().messages.stream(
+        model=settings.anthropic_model,
+        max_tokens=max_tokens,
+        system=system,
+        messages=messages,
+        # Auto-cache the longest stable prefix (system + contest context + history).
+        cache_control={"type": "ephemeral"},
     ) as stream:
         async for text in stream.text_stream:
             yield text
+        final = await stream.get_final_message()
+    u = final.usage
+    usage.input_tokens = u.input_tokens or 0
+    usage.cache_read_tokens = u.cache_read_input_tokens or 0
+    usage.cache_write_tokens = u.cache_creation_input_tokens or 0
+    usage.output_tokens = u.output_tokens or 0
 
 
-async def stream_with_gpt(
-    conversation: list[dict],
-    contest_context: str = "",
-    hint_level: int = 1,
-    focused_problem: str = "",
-    summary: str = "",
-    mode: str = "socratic",
-) -> AsyncGenerator[str, None]:
-    client = openai.AsyncOpenAI(api_key=settings.openai_api_key)
-    msgs = [{"role": "system", "content": build_system_prompt(hint_level, mode)}]
-    msgs += build_messages(conversation, contest_context, focused_problem, summary)
-    stream = await client.chat.completions.create(
-        model="gpt-4o-mini",
-        max_tokens=512,
-        messages=msgs,
-        stream=True
+async def _stream_openai(system: str, messages: list[dict], max_tokens: int,
+                         usage: LLMResult) -> AsyncIterator[str]:
+    stream = await _openai().chat.completions.create(
+        model=settings.openai_model,
+        max_completion_tokens=max_tokens,
+        messages=[{"role": "system", "content": system}, *messages],
+        stream=True,
+        stream_options={"include_usage": True},
     )
     async for chunk in stream:
-        if chunk.choices[0].delta.content:
+        if chunk.choices and chunk.choices[0].delta.content:
             yield chunk.choices[0].delta.content
+        if getattr(chunk, "usage", None):
+            prompt = chunk.usage.prompt_tokens or 0
+            details = getattr(chunk.usage, "prompt_tokens_details", None)
+            cached = (getattr(details, "cached_tokens", 0) or 0) if details else 0
+            usage.input_tokens = prompt - cached
+            usage.cache_read_tokens = cached
+            usage.output_tokens = chunk.usage.completion_tokens or 0
 
 
-async def stream_with_gemini(
-    conversation: list[dict],
-    contest_context: str = "",
-    hint_level: int = 1,
-    focused_problem: str = "",
-    summary: str = "",
-    mode: str = "socratic",
-) -> AsyncGenerator[str, None]:
-    client = genai.Client(api_key=settings.gemini_api_key)
-    messages = build_messages(conversation, contest_context, focused_problem, summary)
-
-    contents = []
-    for msg in messages:
-        role = "user" if msg["role"] == "user" else "model"
-        contents.append(types.Content(role=role, parts=[types.Part.from_text(text=msg["content"])]))
-
-    response = await client.aio.models.generate_content_stream(
-        model="gemini-2.5-flash",
+async def _stream_gemini(system: str, messages: list[dict], max_tokens: int,
+                         usage: LLMResult) -> AsyncIterator[str]:
+    contents = [
+        types.Content(role="user" if m["role"] == "user" else "model",
+                      parts=[types.Part.from_text(text=m["content"])])
+        for m in messages
+    ]
+    response = await _gemini().aio.models.generate_content_stream(
+        model=settings.gemini_model,
         contents=contents,
         config=types.GenerateContentConfig(
-            system_instruction=build_system_prompt(hint_level, mode),
-            max_output_tokens=512,
-        )
+            system_instruction=system,
+            max_output_tokens=max_tokens,
+            thinking_config=types.ThinkingConfig(thinking_budget=settings.gemini_thinking_budget),
+        ),
     )
+    meta = None
     async for chunk in response:
         if chunk.text:
             yield chunk.text
+        if chunk.usage_metadata:
+            meta = chunk.usage_metadata
+    if meta:
+        prompt = meta.prompt_token_count or 0
+        cached = meta.cached_content_token_count or 0
+        usage.input_tokens = prompt - cached
+        usage.cache_read_tokens = cached
+        usage.output_tokens = (meta.candidates_token_count or 0) + (meta.thoughts_token_count or 0)
 
 
-def chat_with_sonnet(
-    conversation: list[dict],
-    contest_context: str = "",
-    hint_level: int = 1,
-    focused_problem: str = "",
-    summary: str = "",
-    mode: str = "socratic",
-) -> str:
-    client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
-    messages = build_messages(conversation, contest_context, focused_problem, summary)
-    response = client.messages.create(
-        model="claude-sonnet-4-6",
-        max_tokens=512,
-        system=build_system_prompt(hint_level, mode),
-        messages=messages
-    )
-    return response.content[0].text
-
-
-def chat_with_gpt(
-    conversation: list[dict],
-    contest_context: str = "",
-    hint_level: int = 1,
-    focused_problem: str = "",
-    summary: str = "",
-    mode: str = "socratic",
-) -> str:
-    client = openai.OpenAI(api_key=settings.openai_api_key)
-    msgs = [{"role": "system", "content": build_system_prompt(hint_level, mode)}]
-    msgs += build_messages(conversation, contest_context, focused_problem, summary)
-    response = client.chat.completions.create(
-        model="gpt-4o-mini",
-        max_tokens=512,
-        messages=msgs
-    )
-    return response.choices[0].message.content
-
-
-def chat_with_gemini(
-    conversation: list[dict],
-    contest_context: str = "",
-    hint_level: int = 1,
-    focused_problem: str = "",
-    summary: str = "",
-    mode: str = "socratic",
-) -> str:
-    client = genai.Client(api_key=settings.gemini_api_key)
-    messages = build_messages(conversation, contest_context, focused_problem, summary)
-
-    contents = []
-    for msg in messages:
-        role = "user" if msg["role"] == "user" else "model"
-        contents.append(types.Content(role=role, parts=[types.Part.from_text(text=msg["content"])]))
-
-    response = client.models.generate_content(
-        model="gemini-2.5-flash",
-        contents=contents,
-        config=types.GenerateContentConfig(
-            system_instruction=build_system_prompt(hint_level, mode),
-            max_output_tokens=512,
-        )
-    )
-    return response.text
-
-
-def get_mentor_response(
-    conversation: list[dict],
-    contest_context: str = "",
-    hint_level: int = 1,
-    focused_problem: str = "",
-    summary: str = "",
-    mode: str = "socratic",
-) -> dict:
-    """Try Gemini 2.5 Flash → Sonnet 4.6 → GPT-4o-mini."""
-    if settings.gemini_api_key:
-        try:
-            reply = chat_with_gemini(conversation, contest_context, hint_level, focused_problem, summary, mode)
-            return {"reply": reply, "model": "gemini-2.5-flash"}
-        except Exception as e:
-            print(f"Gemini failed: {e}, falling back to Sonnet...")
-
-    if settings.anthropic_api_key:
-        try:
-            reply = chat_with_sonnet(conversation, contest_context, hint_level, focused_problem, summary, mode)
-            return {"reply": reply, "model": "claude-sonnet-4-6"}
-        except Exception as e:
-            print(f"Sonnet failed: {e}, falling back to GPT...")
-
-    if settings.openai_api_key:
-        try:
-            reply = chat_with_gpt(conversation, contest_context, hint_level, focused_problem, summary, mode)
-            return {"reply": reply, "model": "gpt-4o-mini"}
-        except Exception as e:
-            print(f"GPT also failed: {e}")
-
-    demo_msg = (
-        "💡 **Demo Mode (No API key set in `backend/.env`)**\n\n"
-        f"I received your message! {('Working on: ' + focused_problem + '.') if focused_problem else ''}\n\n"
-        "To get live AI-powered Socratic mentoring:\n"
-        "1. Open [backend/.env](file:///c:/Users/advis/Desktop/coding-mantor-main/coding-mantor-main/backend/.env)\n"
-        "2. Add `GEMINI_API_KEY=your_key_here` (get free key at https://aistudio.google.com)\n"
-        "3. Restart the server.\n\n"
-        "In the meantime: What data structure or approach were you thinking of using?"
-    )
-    return {
-        "reply": demo_msg,
-        "model": "demo-mode"
+def _providers() -> list[tuple[str, str, ProviderStream]]:
+    """Configured providers in fallback order: (name, model, stream_fn)."""
+    table = {
+        "gemini": (settings.gemini_api_key, settings.gemini_model, _stream_gemini),
+        "anthropic": (settings.anthropic_api_key, settings.anthropic_model, _stream_anthropic),
+        "openai": (settings.openai_api_key, settings.openai_model, _stream_openai),
     }
+    out = []
+    for name in (n.strip().lower() for n in settings.llm_provider_order.split(",")):
+        if name in table and table[name][0]:
+            out.append((name, table[name][1], table[name][2]))
+    return out
+
+
+INTERRUPTED_NOTICE = "\n\n_(The response was interrupted — please send your message again.)_"
+
+
+async def stream_with_fallback(system: str, messages: list[dict], max_tokens: int,
+                               result: LLMResult) -> AsyncIterator[str]:
+    """Yield text from the first provider that works.
+
+    Falls back only before the first chunk. `result` is filled in place
+    (provider, model, usage, reply, latency, interrupted, errors).
+    """
+    start = time.monotonic()
+    for name, model, fn in _providers():
+        emitted = False
+        attempt = LLMResult(provider=name, model=model)
+        try:
+            async for text in fn(system, messages, max_tokens, attempt):
+                if not text:
+                    continue
+                emitted = True
+                result.reply += text
+                result.provider, result.model = name, model
+                yield text
+        except Exception as e:  # noqa: BLE001 — any provider failure triggers fallback
+            msg = f"{name}/{model}: {type(e).__name__}: {e}"
+            result.errors.append(msg)
+            if not emitted:
+                logger.warning("LLM provider failed before output, falling back — %s", msg)
+                continue
+            logger.error("LLM provider failed mid-stream — %s", msg)
+            result.interrupted = True
+            result.reply += INTERRUPTED_NOTICE
+            yield INTERRUPTED_NOTICE
+        if emitted:
+            result.input_tokens = attempt.input_tokens
+            result.cache_read_tokens = attempt.cache_read_tokens
+            result.cache_write_tokens = attempt.cache_write_tokens
+            result.output_tokens = attempt.output_tokens
+            result.latency_ms = int((time.monotonic() - start) * 1000)
+            return
+        # Provider finished without any text: treat as a failure, try the next.
+        result.errors.append(f"{name}/{model}: empty response")
+        logger.warning("LLM provider %s returned an empty response, falling back", name)
+
+    result.latency_ms = int((time.monotonic() - start) * 1000)
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Public API
+# ══════════════════════════════════════════════════════════════════════════════
+
+def _demo_message(focused_problem: str) -> str:
+    working_on = f"Working on: {focused_problem}. " if focused_problem else ""
+    return (
+        "💡 **Demo mode — no LLM provider is available.**\n\n"
+        f"{working_on}"
+        "Add `GEMINI_API_KEY` (free at https://aistudio.google.com), "
+        "`ANTHROPIC_API_KEY` or `OPENAI_API_KEY` to `backend/.env` and restart the server.\n\n"
+        "In the meantime: what data structure or approach were you thinking of using?"
+    )
 
 
 async def get_mentor_response_stream(
@@ -419,41 +441,54 @@ async def get_mentor_response_stream(
     summary: str = "",
     mode: str = "socratic",
 ) -> AsyncGenerator[dict, None]:
-    """Stream mentor response: Gemini 2.5 Flash → Sonnet → GPT fallback."""
-    if settings.gemini_api_key:
-        try:
-            async for chunk in stream_with_gemini(conversation, contest_context, hint_level, focused_problem, summary, mode):
-                yield {"chunk": chunk, "model": "gemini-2.5-flash", "done": False}
-            yield {"chunk": "", "model": "gemini-2.5-flash", "done": True}
-            return
-        except Exception as e:
-            print(f"Gemini streaming failed: {e}, falling back to Sonnet...")
+    """Yield {"chunk", "model", "done": False} events, then one final
+    {"chunk": "", "model", "done": True, "result": LLMResult}."""
+    system = build_system_prompt(hint_level, mode)
+    messages = build_messages(conversation, contest_context, focused_problem, summary)
+    result = LLMResult()
 
-    if settings.anthropic_api_key:
-        try:
-            async for chunk in stream_with_sonnet(conversation, contest_context, hint_level, focused_problem, summary, mode):
-                yield {"chunk": chunk, "model": "claude-sonnet-4-6", "done": False}
-            yield {"chunk": "", "model": "claude-sonnet-4-6", "done": True}
-            return
-        except Exception as e:
-            print(f"Sonnet streaming failed: {e}, falling back to GPT...")
+    async for text in stream_with_fallback(system, messages, settings.llm_max_output_tokens, result):
+        yield {"chunk": text, "model": result.model, "done": False}
 
-    if settings.openai_api_key:
-        try:
-            async for chunk in stream_with_gpt(conversation, contest_context, hint_level, focused_problem, summary, mode):
-                yield {"chunk": chunk, "model": "gpt-4o-mini", "done": False}
-            yield {"chunk": "", "model": "gpt-4o-mini", "done": True}
-            return
-        except Exception as e:
-            print(f"GPT streaming also failed: {e}")
+    if not result.reply:
+        if result.errors:
+            logger.error("All LLM providers failed: %s", " | ".join(result.errors))
+        result.model = result.provider = "demo-mode"
+        result.reply = _demo_message(focused_problem)
+        yield {"chunk": result.reply, "model": "demo-mode", "done": False}
 
-    demo_msg = (
-        "💡 **Demo Mode (No API key set in `backend/.env`)**\n\n"
-        f"I received your message! {('Working on: ' + focused_problem + '.') if focused_problem else ''}\n\n"
-        "To get live AI responses, add your `GEMINI_API_KEY` to `backend/.env` (free at https://aistudio.google.com).\n\n"
-        "What data structure or approach were you thinking of using?"
+    yield {"chunk": "", "model": result.model, "done": True, "result": result}
+
+
+async def get_mentor_response(
+    conversation: list[dict],
+    contest_context: str = "",
+    hint_level: int = 1,
+    focused_problem: str = "",
+    summary: str = "",
+    mode: str = "socratic",
+) -> dict:
+    """Blocking variant: {"reply", "model", "result": LLMResult}."""
+    result = LLMResult()
+    async for event in get_mentor_response_stream(
+        conversation, contest_context, hint_level, focused_problem, summary, mode
+    ):
+        if event["done"]:
+            result = event["result"]
+    return {"reply": result.reply, "model": result.model, "result": result}
+
+
+async def summarize_conversation(messages: list[dict]) -> tuple[str, LLMResult]:
+    """3-sentence summary of a conversation. Returns ("", result) on failure."""
+    result = LLMResult()
+    if not messages:
+        return "", result
+    transcript = "\n".join(
+        f"{m.get('role', 'user').upper()}: {m.get('content', '')}" for m in messages
     )
-    for word in demo_msg.split(" "):
-        yield {"chunk": word + " ", "model": "demo-mode", "done": False}
-        await asyncio.sleep(0.03)
-    yield {"chunk": "", "model": "demo-mode", "done": True}
+    prompt = [{"role": "user", "content": f"{SUMMARY_PROMPT}\n\nConversation:\n{transcript}"}]
+    async for _ in stream_with_fallback("You summarize tutoring conversations.", prompt, 300, result):
+        pass
+    if result.interrupted:
+        return "", result
+    return result.reply.strip(), result

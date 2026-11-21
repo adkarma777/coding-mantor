@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import String, Text, DateTime, Integer, BigInteger, Identity, func, text, ForeignKey, Index, JSON, Uuid
+from sqlalchemy import String, Text, DateTime, Integer, BigInteger, Boolean, Numeric, Identity, func, text, ForeignKey, Index, JSON, Uuid
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 import uuid
@@ -80,3 +80,32 @@ class Message(Base):
             "model": self.model,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }
+
+class LLMUsage(Base):
+    """One row per LLM call (chat reply or summary) — for cost tracking and quotas."""
+    __tablename__ = "llm_usage"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    # SET NULL: deleting a session/user keeps the cost history.
+    user_id: Mapped[uuid.UUID | None] = mapped_column(UUID_TYPE, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    session_id: Mapped[uuid.UUID | None] = mapped_column(UUID_TYPE, ForeignKey("sessions.id", ondelete="SET NULL"), nullable=True)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)        # 'chat' | 'summary'
+    provider: Mapped[str] = mapped_column(String(20), nullable=False)
+    model: Mapped[str] = mapped_column(String(60), nullable=False)
+    input_tokens: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    cache_read_tokens: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    cache_write_tokens: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    output_tokens: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    cost_usd: Mapped[float] = mapped_column(Numeric(12, 6), nullable=False, server_default="0")
+    latency_ms: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    success: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    interrupted: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("clock_timestamp()"), nullable=False
+    )
+
+    __table_args__ = (
+        Index("ix_llm_usage_user_id_created_at", "user_id", "created_at"),
+        Index("ix_llm_usage_created_at", "created_at"),
+    )

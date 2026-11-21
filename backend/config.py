@@ -7,6 +7,8 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://mentor:mentor@localhost:5432/coding_mentor"
     db_pool_size: int = 10
     db_max_overflow: int = 10
+    # No app-side pooling: use behind PgBouncer (transaction mode) and in tests.
+    db_null_pool: bool = False
 
     # Redis
     redis_url: str = "redis://localhost:6379/0"
@@ -15,6 +17,18 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     openai_api_key: str = ""
     gemini_api_key: str = ""
+
+    # LLM routing
+    llm_provider_order: str = "gemini,anthropic,openai"   # fallback order
+    gemini_model: str = "gemini-2.5-flash"
+    anthropic_model: str = "claude-sonnet-4-6"
+    openai_model: str = "gpt-4o-mini"
+    llm_max_output_tokens: int = 1024
+    llm_timeout_seconds: float = 30.0
+    llm_max_retries: int = 1          # SDK-level retries per provider before falling back
+    # Gemini 2.5 thinking tokens count against max_output_tokens; 0 = off (fast,
+    # cheap, fits short Socratic replies). -1 = dynamic.
+    gemini_thinking_budget: int = 0
 
     # YouTube Data API v3
     youtube_api_key: str = ""

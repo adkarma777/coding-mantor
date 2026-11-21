@@ -1,12 +1,11 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, HTTPException, Depends, Body
+from fastapi import FastAPI, HTTPException, Depends, Body, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from typing import Optional
-import asyncio
 import json
 
-from database import init_db, get_db, close_redis
+from database import init_db, get_db, close_redis, async_session_maker
 from models import User, Session as SessionModel
 from services.session_service import (
     get_or_create_user,
@@ -29,12 +28,20 @@ from config import settings
 import logging
 
 logger = logging.getLogger(__name__)
-from llm_router import get_mentor_response, get_mentor_response_stream, summarize_conversation
+from llm_router import (
+    get_mentor_response,
+    get_mentor_response_stream,
+    summarize_conversation,
+    LLMResult,
+    SUMMARY_TOKEN_THRESHOLD,
+    _approx_tokens,
+)
+from services.usage_service import record_usage
 from contest import parse_contest_input, fetch_leetcode_contest, fetch_codeforces_contest, build_contest_context, fetch_daily_question, seconds_until_midnight_utc
 from youtube_search import search_for_problem, get_problem_resources
 from cache import get_resources_cache, set_resources_cache, get_daily_cache, set_daily_cache, get_redis
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, update
 from schemas import ContestLookupRequest, ContestResponse, ChatRequest, ChatResponse, SessionResponse, HintLevelRequest, HintLevelResponse, ResourcesRequest, ResourcesResponse
 
 
@@ -59,8 +66,8 @@ app = FastAPI(title="Coding Mentor Bot API", lifespan=lifespan)
 
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request, exc):
-    body = await request.body()
-    print(f"--- 422 VALIDATION ERROR: {exc.errors()} | RAW BODY: {body.decode('utf-8', errors='ignore')} ---")
+    # Log the validation errors only — request bodies contain user messages.
+    logger.info("422 validation error on %s: %s", request.url.path, exc.errors())
     return JSONResponse(status_code=422, content={"detail": exc.errors()})
 
 app.add_middleware(
@@ -152,12 +159,13 @@ def get_focused_problem(session, problem_number) -> str:
     return ""
 
 
-@app.post("/api/chat", response_model=ChatResponse)
-async def chat(
-    req: ChatRequest,
-    db: AsyncSession = Depends(get_db),
-    user_id: str = Depends(chat_rate_limit)
-):
+async def _prepare_chat(req: ChatRequest, db: AsyncSession, user_id: str):
+    """Shared request path for both chat endpoints.
+
+    Resolves user + session (ownership-checked), refreshes contest context,
+    applies hint escalation, stores the user message, and returns what the
+    LLM call needs.
+    """
     user = await get_or_create_user(db, user_id)
     session = await get_or_create_session(db, user, req.session_id)
     if session.user_id != user.id:
@@ -181,17 +189,13 @@ async def chat(
     if req.escalate_hint:
         await escalate_hint_level(db, session)
 
-    # ── FIX 2: Extract focused problem AFTER contest context is updated
+    # Extract focused problem AFTER contest context is updated
     focused_problem = get_focused_problem(session, req.problem_number)
 
-    # 1. Atomic O(1) insert for User message
     await add_message(db, session.id, role="user", content=req.message)
-
-    # 2. Fetch conversation history formatted for LLM
     conversation = await get_session_messages(db, session.id)
 
-    result = await asyncio.to_thread(
-        get_mentor_response,
+    llm_kwargs = dict(
         conversation=conversation,
         contest_context=session.contest_context,
         hint_level=session.hint_level,
@@ -199,16 +203,48 @@ async def chat(
         summary=session.summary,
         mode=req.mode,
     )
+    return user, session, conversation, llm_kwargs
 
-    # 3. Atomic O(1) insert for Assistant response
-    await add_message(db, session.id, role="assistant", content=result["reply"], model=result["model"])
 
-    # ── Summarize every 10 messages so future prompts stay small
-    updated_conversation = conversation + [{"role": "assistant", "content": result["reply"]}]
-    if should_summarize(updated_conversation):
-        new_summary = await summarize_conversation(updated_conversation)
-        if new_summary:
-            await update_session_summary(db, session, new_summary)
+def _needs_summary(conversation: list[dict]) -> bool:
+    """Summarize every N messages, but only once history is big enough that
+    build_messages() will actually use the summary."""
+    return should_summarize(conversation) and _approx_tokens(conversation) > SUMMARY_TOKEN_THRESHOLD * 0.75
+
+
+async def _summarize_in_background(session_pk, user_pk, conversation: list[dict]) -> None:
+    """Runs after the response is sent, with its own DB session."""
+    try:
+        summary, result = await summarize_conversation(conversation)
+        async with async_session_maker() as db:
+            await record_usage(db, result, "summary", user_pk, session_pk)
+            if summary:
+                await db.execute(
+                    update(SessionModel).where(SessionModel.id == session_pk).values(summary=summary)
+                )
+            await db.commit()
+    except Exception as e:
+        logger.error("Background summarization failed: %s", e)
+
+
+@app.post("/api/chat", response_model=ChatResponse)
+async def chat(
+    req: ChatRequest,
+    background: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+    user_id: str = Depends(chat_rate_limit)
+):
+    user, session, conversation, llm_kwargs = await _prepare_chat(req, db, user_id)
+
+    response = await get_mentor_response(**llm_kwargs)
+    result: LLMResult = response["result"]
+
+    await add_message(db, session.id, role="assistant", content=result.reply, model=result.model)
+    await record_usage(db, result, "chat", user.id, session.id)
+
+    updated = conversation + [{"role": "assistant", "content": result.reply}]
+    if _needs_summary(updated):
+        background.add_task(_summarize_in_background, session.id, user.id, updated)
 
     videos = []
     if session.contest_data and req.problem_number:
@@ -221,8 +257,8 @@ async def chat(
             videos = await search_for_problem(target["title"], contest_name)
 
     return {
-        "reply": result["reply"],
-        "model": result["model"],
+        "reply": result.reply,
+        "model": result.model,
         "videos": videos,
         "contest_context_loaded": bool(session.contest_context),
         "hint_level": session.hint_level,
@@ -235,70 +271,36 @@ async def chat_stream(
     db: AsyncSession = Depends(get_db),
     user_id: str = Depends(chat_rate_limit)
 ):
-    user = await get_or_create_user(db, user_id)
-    session = await get_or_create_session(db, user, req.session_id)
-    if session.user_id != user.id:
-        raise HTTPException(403, "Access forbidden: session belongs to another user")
+    user, session, conversation, llm_kwargs = await _prepare_chat(req, db, user_id)
+    session_pk, user_pk = session.id, user.id
+    contest_loaded = bool(session.contest_context)
+    hint_level = session.hint_level
+    # Commit now: the user message (and a newly created session) must be durable
+    # before streaming, and the generator below writes with its own DB session.
+    await db.commit()
 
-    if req.contest_input:
-        parsed = parse_contest_input(req.contest_input)
-        if parsed:
-            if parsed["platform"] == "leetcode":
-                contest_data = await fetch_leetcode_contest(parsed["number"])
-            else:
-                contest_data = await fetch_codeforces_contest(parsed["number"])
-
-            if not (isinstance(contest_data, dict) and "error" in contest_data):
-                await update_session_context(
-                    db, session,
-                    build_contest_context(contest_data, req.problem_number),
-                    contest_data.model_dump() if not isinstance(contest_data, dict) else contest_data
-                )
-
-    if req.escalate_hint:
-        await escalate_hint_level(db, session)
-
-    # ── FIX 2: Extract focused problem AFTER contest context is updated
-    focused_problem = get_focused_problem(session, req.problem_number)
-
-    # 1. Atomic O(1) insert for User message
-    await add_message(db, session.id, role="user", content=req.message)
-
-    # 2. Fetch conversation history for LLM prompt
-    conversation = await get_session_messages(db, session.id)
-    current_hint_level = session.hint_level
-    current_summary = session.summary
-    session_id = session.id
+    background = BackgroundTasks()
 
     async def generate():
-        full_reply = ""
-        final_model = "none"
-        async for chunk_data in get_mentor_response_stream(
-            conversation=conversation,
-            contest_context=session.contest_context,
-            hint_level=current_hint_level,
-            focused_problem=focused_problem,   # ── PASS IT
-            summary=current_summary,           # ── PASS prior summary if any
-            mode=req.mode,
-        ):
-            full_reply += chunk_data["chunk"]
-            final_model = chunk_data["model"]
-            yield f"data: {json.dumps({'chunk': chunk_data['chunk'], 'model': chunk_data['model'], 'done': chunk_data['done']})}\n\n"
+        result = LLMResult()
+        async for event in get_mentor_response_stream(**llm_kwargs):
+            if event["done"]:
+                result = event["result"]
+                break
+            yield f"data: {json.dumps({'chunk': event['chunk'], 'model': event['model'], 'done': False})}\n\n"
 
-        # 3. Atomic O(1) insert for Assistant response
-        await add_message(db, session_id, role="assistant", content=full_reply, model=final_model)
+        async with async_session_maker() as wdb:
+            await add_message(wdb, session_pk, role="assistant", content=result.reply, model=result.model)
+            await record_usage(wdb, result, "chat", user_pk, session_pk)
+            await wdb.commit()
 
-        # ── Summarize every 10 messages so future prompts stay small
-        updated_conversation = conversation + [{"role": "assistant", "content": full_reply}]
-        if should_summarize(updated_conversation):
-            new_summary = await summarize_conversation(updated_conversation)
-            if new_summary:
-                await update_session_summary(db, session, new_summary)
-        await db.commit()
+        updated = conversation + [{"role": "assistant", "content": result.reply}]
+        if _needs_summary(updated):
+            background.add_task(_summarize_in_background, session_pk, user_pk, updated)
 
-        yield f"data: {json.dumps({'chunk': '', 'model': final_model, 'done': True, 'contest_context_loaded': bool(session.contest_context), 'hint_level': current_hint_level})}\n\n"
+        yield f"data: {json.dumps({'chunk': '', 'model': result.model, 'done': True, 'contest_context_loaded': contest_loaded, 'hint_level': hint_level, 'interrupted': result.interrupted})}\n\n"
 
-    return StreamingResponse(generate(), media_type="text/event-stream")
+    return StreamingResponse(generate(), media_type="text/event-stream", background=background)
 
 
 @app.get("/api/videos")

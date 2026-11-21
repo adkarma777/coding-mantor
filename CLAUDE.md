@@ -29,7 +29,7 @@ Frontend (Vite + React):
 - `cd frontend && npm run dev` (port 5173)
 - Lint: `npm run lint` (eslint config in `eslint.config.js`)
 
-There is no test suite configured in this repo.
+Tests (backend): `cd backend && venv\Scripts\python -m pytest` (needs `pip install -r requirements-dev.txt`). The suite boots its own throwaway Postgres via `pgserver`, applies the real Alembic migrations, fakes Clerk with a local RSA key, and mocks all LLM/YouTube calls — it never touches `.env` services or spends API credits. `tests/test_migrations.py` fails if models and migrations drift.
 
 ## Architecture
 
@@ -38,19 +38,20 @@ There is no test suite configured in this repo.
 **Backend layout (`backend/`):**
 
 - `main.py` — FastAPI app, all HTTP routes. Two chat endpoints: `/api/chat` (non-stream JSON) and `/api/chat/stream` (SSE `text/event-stream`). Session endpoints persist conversations.
-- `llm_router.py` — Provider fallback chain: **Claude Sonnet 4.6 → Gemini 2.5 Flash → GPT-4o-mini**. Exposes both blocking (`get_mentor_response`) and streaming (`get_mentor_response_stream`) versions. The Socratic system prompt lives here — it is load-bearing for the product (mentor must never give full solutions).
+- `llm_router.py` — Socratic prompts + provider fallback. Order and models come from settings (`LLM_PROVIDER_ORDER`, default `gemini,anthropic,openai`; `GEMINI_MODEL` / `ANTHROPIC_MODEL` / `OPENAI_MODEL`). Each provider is one async stream on a shared client with timeouts; `get_mentor_response` just collects the stream. **Fallback happens only before the first chunk** — a mid-stream failure ends the reply with `INTERRUPTED_NOTICE` (never restart on another provider: that duplicates text). Every call returns an `LLMResult` (tokens split by billing rate, latency, errors); `MODEL_PRICES` drives cost estimates. Claude calls use top-level `cache_control` (auto prompt caching). The Socratic system prompt is load-bearing for the product (mentor must never give full solutions).
 - `contest.py` — Parses user input like `"LC 435"` or `"CF 950"`, then fetches via LeetCode GraphQL or Codeforces REST. `build_contest_context` produces the string injected into LLM context.
 - `youtube_search.py` — Curated YouTube Data API v3 search for problem walkthroughs.
 - `database.py` — Async SQLAlchemy engine + session factory; lazily-initialized Redis client. `Base` declarative class lives here.
 - `models.py` — `User`, `Session`, `Message` ORM models. `Session` stores the rendered `contest_context` and raw `contest_data`; history lives in `messages`. **Always order messages by `Message.seq`** (BIGINT identity), never `created_at` — `now()` is per-transaction, so timestamps tie.
 - `services/session_service.py` — All DB mutations for users/sessions. Routes should call these rather than touching the ORM directly.
+- `services/usage_service.py` — `record_usage()` writes one `llm_usage` row per LLM call (chat or summary) with tokens + estimated cost; it never raises.
 - `auth.py` — Clerk JWT validation; `get_current_user_id` is the FastAPI dependency used by all session-scoped routes. Strict whenever `CLERK_SECRET_KEY` is set; the shared `dev_guest_user` is only used when `DEBUG=true` **and** Clerk is unconfigured. App refuses to start with `DEBUG=false` and no Clerk key.
 - `rate_limiter.py` — Redis fixed-window limits (memory fallback if Redis is down). Dependencies `chat_rate_limit` (LLM routes, per-user min + day), `api_rate_limit` (YouTube-backed routes), `public_rate_limit` (unauthenticated, per-IP). The first two return the user id, so use them *instead of* `get_current_user_id` on those routes. Limits are configured in `config.py` / `.env`.
 - `cache.py` — Redis helpers for caching contest fetches.
 - `config.py` — Pydantic `Settings` (reads `backend/.env`).
 - `alembic/` — Migrations. `database_url` in `config.py` must be the async URL (`postgresql+asyncpg://...`); alembic env handles the sync/async split.
 
-**Chat request flow:** route resolves user → gets or creates `Session` → optionally re-fetches contest data when `contest_input` provided → appends user message → calls `llm_router` → persists assistant reply → (if `problem_number` set) runs `youtube_search.search_for_problem` and returns videos alongside reply.
+**Chat request flow:** both endpoints share `_prepare_chat` (resolve user → get/create `Session` with ownership check → optional contest refresh → hint escalation → store user message) → call `llm_router` → persist assistant reply + usage row. The stream endpoint commits before streaming and writes the reply with its own DB session. Conversation summaries run as a background task after the response, only once history is large enough to be used.
 
 **Frontend (`frontend/src/`):** `App.jsx` is the chat shell, `api/client.js` wraps axios calls, components in `components/` (`MessageBubble`, `ContestCard`, `VideoCards`). Auth uses Clerk via `auth/`. Tailwind + shadcn-style components (see `components.json`).
 

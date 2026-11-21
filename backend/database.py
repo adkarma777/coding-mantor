@@ -1,5 +1,6 @@
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 from sqlalchemy import text
+from sqlalchemy.pool import NullPool
 from sqlalchemy.orm import DeclarativeBase
 from pathlib import Path
 from config import settings
@@ -26,6 +27,9 @@ engine_kwargs = {
     "pool_recycle": 1800,     # avoid stale TCP connections behind LBs/NAT
     "pool_pre_ping": True,
 }
+
+if settings.db_null_pool:
+    engine_kwargs = {"echo": False, "poolclass": NullPool}
 
 engine = create_async_engine(settings.database_url, **engine_kwargs)
 async_session_maker = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
