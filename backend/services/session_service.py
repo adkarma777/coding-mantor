@@ -1,5 +1,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
+from sqlalchemy import select, func, update, tuple_
+import base64
+from datetime import datetime
 from models import Session, User, Message
 import uuid
 from typing import Optional, List, Dict, Any, Union
@@ -53,13 +55,86 @@ async def get_session_by_key(db: AsyncSession, session_key: str) -> Optional[Ses
 
 
 async def get_user_sessions(db: AsyncSession, user_id: uuid.UUID) -> List[Session]:
-    """Get all sessions for a user, ordered by most recent."""
+    """Get all sessions for a user, ordered by most recent (no messages loaded)."""
     result = await db.execute(
         select(Session)
         .where(Session.user_id == user_id)
         .order_by(Session.updated_at.desc())
     )
     return list(result.scalars().all())
+
+
+def encode_cursor(updated_at: datetime, session_id: uuid.UUID) -> str:
+    raw = f"{updated_at.isoformat()}|{session_id}".encode()
+    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
+
+
+def decode_cursor(cursor: str) -> tuple[datetime, uuid.UUID]:
+    """Raises ValueError on a malformed cursor."""
+    try:
+        padded = cursor + "=" * (-len(cursor) % 4)
+        ts, sid = base64.urlsafe_b64decode(padded.encode()).decode().split("|", 1)
+        return datetime.fromisoformat(ts), uuid.UUID(sid)
+    except Exception as e:
+        raise ValueError("invalid cursor") from e
+
+
+SESSION_TITLE_CHARS = 60
+
+
+async def list_user_sessions_page(
+    db: AsyncSession, user_id: uuid.UUID, limit: int = 20, cursor: Optional[str] = None
+) -> tuple[list[dict], Optional[str]]:
+    """Keyset-paginated session summaries, most recent activity first.
+
+    Never loads message bodies beyond the title prefix.
+    """
+    first_user_msg = (
+        select(func.substr(Message.content, 1, SESSION_TITLE_CHARS + 1))
+        .where(Message.session_id == Session.id, Message.role == "user")
+        .order_by(Message.seq)
+        .limit(1)
+        .correlate(Session)
+        .scalar_subquery()
+    )
+    msg_count = (
+        select(func.count(Message.id))
+        .where(Message.session_id == Session.id)
+        .correlate(Session)
+        .scalar_subquery()
+    )
+    q = (
+        select(Session, first_user_msg.label("first_msg"), msg_count.label("message_count"))
+        .where(Session.user_id == user_id)
+        .order_by(Session.updated_at.desc(), Session.id.desc())
+        .limit(limit + 1)
+    )
+    if cursor:
+        ts, sid = decode_cursor(cursor)
+        q = q.where(tuple_(Session.updated_at, Session.id) < tuple_(ts, sid))
+
+    rows = (await db.execute(q)).all()
+    has_more = len(rows) > limit
+    rows = rows[:limit]
+
+    items = []
+    for s, first_msg, count in rows:
+        raw = (first_msg or "").lstrip()
+        title = raw[:SESSION_TITLE_CHARS].strip()
+        if len(raw) > SESSION_TITLE_CHARS:   # check before stripping: was it cut?
+            title += "…"
+        contest = s.contest_data.get("contest") if isinstance(s.contest_data, dict) else None
+        items.append({
+            "session_key": s.session_key,
+            "title": title or "Empty session",
+            "message_count": count,
+            "contest": contest,
+            "hint_level": s.hint_level,
+            "created_at": s.created_at.isoformat(),
+            "updated_at": s.updated_at.isoformat(),
+        })
+    next_cursor = encode_cursor(rows[-1][0].updated_at, rows[-1][0].id) if has_more and rows else None
+    return items, next_cursor
 
 
 async def add_message(
@@ -78,6 +153,10 @@ async def add_message(
     )
     db.add(msg)
     await db.flush()
+    # "Recent sessions" ordering = last activity, not last metadata change.
+    await db.execute(
+        update(Session).where(Session.id == session_id).values(updated_at=func.clock_timestamp())
+    )
     return msg
 
 

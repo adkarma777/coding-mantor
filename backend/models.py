@@ -44,11 +44,15 @@ class Session(Base):
         back_populates="session",
         cascade="all, delete-orphan",
         order_by="Message.seq",
-        lazy="selectin",
+        # Never load full history implicitly (raise if code tries); deletes
+        # rely on the DB's ON DELETE CASCADE instead of loading children.
+        lazy="raise",
+        passive_deletes=True,
     )
 
     __table_args__ = (
         Index("ix_sessions_user_id_created_at", "user_id", "created_at"),
+        Index("ix_sessions_user_id_updated_at_id", "user_id", "updated_at", "id"),
     )
 
 

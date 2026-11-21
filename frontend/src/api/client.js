@@ -75,8 +75,9 @@ export const getSession = (session_id) =>
 export const clearSession = (session_id) =>
   api.delete(`/api/session/${session_id}`).then(r => r.data)
 
-export const listSessions = () =>
-  api.get('/api/sessions').then(r => r.data)
+// Returns { sessions: [...], next_cursor }. Pass next_cursor back to page.
+export const listSessions = (cursor = null) =>
+  api.get('/api/sessions', { params: cursor ? { cursor } : {} }).then(r => r.data)
 
 export const escalateHintLevel = (session_id) =>
   api.post(`/api/session/${session_id}/hint-level`, {}).then(r => r.data)

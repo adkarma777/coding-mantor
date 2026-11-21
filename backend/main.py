@@ -1,5 +1,5 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, HTTPException, Depends, Body, BackgroundTasks
+from fastapi import FastAPI, HTTPException, Depends, Body, BackgroundTasks, Query, Path
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from typing import Optional
@@ -12,6 +12,7 @@ from services.session_service import (
     get_or_create_session,
     get_session_by_key,
     get_user_sessions,
+    list_user_sessions_page,
     add_message,
     get_session_messages,
     update_session_messages,
@@ -43,7 +44,7 @@ from youtube_search import search_for_problem, get_problem_resources
 from cache import get_resources_cache, set_resources_cache, get_daily_cache, set_daily_cache, get_redis
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update
-from schemas import ContestLookupRequest, ContestResponse, ChatRequest, ChatResponse, SessionResponse, HintLevelRequest, HintLevelResponse, ResourcesRequest, ResourcesResponse
+from schemas import ContestLookupRequest, ContestResponse, ChatRequest, ChatResponse, SessionResponse, HintLevelRequest, HintLevelResponse, ResourcesRequest, ResourcesResponse, SessionPage, SESSION_KEY_PATTERN
 
 
 @asynccontextmanager
@@ -333,7 +334,7 @@ async def get_videos(
 
 @app.get("/api/session/{session_id}")
 async def get_session(
-    session_id: str,
+    session_id: str = Path(pattern=SESSION_KEY_PATTERN),
     db: AsyncSession = Depends(get_db),
     user_id: str = Depends(get_current_user_id)
 ):
@@ -352,7 +353,7 @@ async def get_session(
 
 @app.delete("/api/session/{session_id}")
 async def clear_session(
-    session_id: str,
+    session_id: str = Path(pattern=SESSION_KEY_PATTERN),
     db: AsyncSession = Depends(get_db),
     user_id: str = Depends(get_current_user_id)
 ):
@@ -365,7 +366,7 @@ async def clear_session(
 
 @app.post("/api/session/{session_id}/hint-level", response_model=HintLevelResponse)
 async def bump_hint_level(
-    session_id: str,
+    session_id: str = Path(pattern=SESSION_KEY_PATTERN),
     body: dict | None = Body(default=None),
     db: AsyncSession = Depends(get_db),
     user_id: str = Depends(get_current_user_id),
@@ -392,23 +393,17 @@ async def bump_hint_level(
     return {"hint_level": session.hint_level}
 
 
-@app.get("/api/sessions")
+@app.get("/api/sessions", response_model=SessionPage)
 async def list_sessions(
+    limit: int = Query(20, ge=1, le=100),
+    cursor: Optional[str] = Query(None, max_length=200),
     db: AsyncSession = Depends(get_db),
     user_id: str = Depends(get_current_user_id)
 ):
+    """Most-recent-first session summaries. Pass `next_cursor` back as `cursor`."""
     user = await get_or_create_user(db, user_id)
-    sessions = await get_user_sessions(db, user.id)
-    return [
-        {
-            "id": str(s.id),
-            "session_key": s.session_key,
-            "messages": [m.to_dict() for m in s.messages],
-            "contest_context": s.contest_context,
-            "contest_data": s.contest_data,
-            "hint_level": s.hint_level,
-            "created_at": s.created_at.isoformat(),
-            "updated_at": s.updated_at.isoformat(),
-        }
-        for s in sessions
-    ]
+    try:
+        items, next_cursor = await list_user_sessions_page(db, user.id, limit, cursor)
+    except ValueError:
+        raise HTTPException(400, "Invalid cursor")
+    return {"sessions": items, "next_cursor": next_cursor}

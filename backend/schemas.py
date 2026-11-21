@@ -1,5 +1,9 @@
-from pydantic import BaseModel
-from typing import Optional, List, Dict, Any
+from pydantic import BaseModel, Field
+from typing import Optional, List, Dict, Any, Literal
+
+# Session keys are generated client-side (crypto.randomUUID()); legacy keys are shorter.
+SESSION_KEY_PATTERN = r"^[A-Za-z0-9_-]{1,64}$"
+MAX_MESSAGE_CHARS = 8000
 
 
 class ProblemSchema(BaseModel):
@@ -23,16 +27,31 @@ class ContestResponse(BaseModel):
 
 
 class ContestLookupRequest(BaseModel):
-    input: str
+    input: str = Field(min_length=1, max_length=100)
 
 
 class ChatRequest(BaseModel):
-    session_id: str
-    message: str
-    contest_input: Optional[str] = None
-    problem_number: Optional[str] = None
+    session_id: str = Field(pattern=SESSION_KEY_PATTERN)
+    message: str = Field(min_length=1, max_length=MAX_MESSAGE_CHARS)
+    contest_input: Optional[str] = Field(default=None, max_length=100)
+    problem_number: Optional[str] = Field(default=None, max_length=10)
     escalate_hint: bool = False
-    mode: str = "socratic"  # "socratic" | "explain"
+    mode: Literal["socratic", "explain"] = "socratic"
+
+
+class SessionSummary(BaseModel):
+    session_key: str
+    title: str
+    message_count: int
+    contest: Optional[str] = None
+    hint_level: int
+    created_at: str
+    updated_at: str
+
+
+class SessionPage(BaseModel):
+    sessions: List[SessionSummary]
+    next_cursor: Optional[str] = None
 
 
 class ChatResponse(BaseModel):

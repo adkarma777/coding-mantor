@@ -10,6 +10,9 @@ import { sendMessageStream, lookupContest, clearSession, setAuthToken, getSessio
 import { SignedIn, SignedOut, SignInButton, UserButton } from '@clerk/clerk-react'
 import { useAuthContext } from './auth/AuthProvider'
 
+// 122 random bits: collision-free across users (session keys are globally unique).
+const newSessionId = () => crypto.randomUUID()
+
 // ── FIX 1: Correct welcome message — no more "I will give you the full solution"
 const WELCOME = {
   role: 'assistant',
@@ -27,8 +30,9 @@ export default function App() {
   const [contestLoading, setContestLoading] = useState(false)
   const [hintLevel, setHintLevel] = useState(1)
   const [mode, setMode] = useState('socratic')
-  const [currentSessionId, setCurrentSessionId] = useState(() => 'session_' + Math.random().toString(36).slice(2, 9))
+  const [currentSessionId, setCurrentSessionId] = useState(newSessionId)
   const [sessionsList, setSessionsList] = useState([])
+  const [sessionsCursor, setSessionsCursor] = useState(null)
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [sidebarWidth, setSidebarWidth] = useState(208) // 52 * 4px = 208px
@@ -64,9 +68,21 @@ export default function App() {
   const loadSessions = async () => {
     try {
       const data = await listSessions()
-      setSessionsList(data)
+      setSessionsList(data.sessions || [])
+      setSessionsCursor(data.next_cursor || null)
     } catch (e) {
       console.error('Failed to load sessions', e)
+    }
+  }
+
+  const loadMoreSessions = async () => {
+    if (!sessionsCursor) return
+    try {
+      const data = await listSessions(sessionsCursor)
+      setSessionsList(prev => [...prev, ...(data.sessions || [])])
+      setSessionsCursor(data.next_cursor || null)
+    } catch (e) {
+      console.error('Failed to load more sessions', e)
     }
   }
 
@@ -260,7 +276,7 @@ export default function App() {
 
   const handleClear = async () => {
     await clearSession(currentSessionId).catch(() => {})
-    const newSession = 'session_' + Math.random().toString(36).slice(2, 9)
+    const newSession = newSessionId()
     setCurrentSessionId(newSession)
     setMessages([WELCOME])
     setContestData(null)
@@ -542,9 +558,7 @@ export default function App() {
                 <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-widest mb-2 px-2">Recent</p>
                 <div className="space-y-0.5">
                   {sessionsList.map(s => {
-                    const title = s.messages?.length > 1
-                      ? s.messages[1].content.slice(0, 30) + '...'
-                      : 'Empty Session'
+                    const title = s.title || 'Empty session'
                     const isActive = currentSessionId === s.session_key
                     return (
                       <button
@@ -556,6 +570,14 @@ export default function App() {
                       </button>
                     )
                   })}
+                  {sessionsCursor && (
+                    <button
+                      onClick={loadMoreSessions}
+                      className="w-full text-left px-3 py-2 text-[11px] text-muted-foreground hover:text-foreground"
+                    >
+                      Load more…
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
