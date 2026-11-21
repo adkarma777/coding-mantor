@@ -44,3 +44,6 @@ backend/.pytest_cache/
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Local dev Postgres data (scripts/dev_postgres.py)
+backend/.pgdata/

@@ -35,6 +35,7 @@ else
     PYTHON_CMD="python"
 fi
 
+"$PYTHON_CMD" -m scripts.dev_postgres start || exit 1
 "$PYTHON_CMD" -m alembic upgrade head || { echo "[ERROR] Migrations failed - is PostgreSQL running and DATABASE_URL correct in backend/.env?"; exit 1; }
 "$PYTHON_CMD" -m uvicorn main:app --reload --port 8000 --host 127.0.0.1 &
 BACKEND_PID=$!

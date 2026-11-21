@@ -17,7 +17,7 @@ if not exist "frontend\.env" (
 )
 
 echo [1/2] Launching Backend Server on http://localhost:8000 ...
-start "Coding Mentor - Backend" cmd /k "cd /d "%~dp0backend" && venv\Scripts\python.exe -m alembic upgrade head && venv\Scripts\python.exe -m uvicorn main:app --reload --port 8000 --host 127.0.0.1"
+start "Coding Mentor - Backend" cmd /k "cd /d "%~dp0backend" && venv\Scripts\python.exe -m scripts.dev_postgres start && venv\Scripts\python.exe -m alembic upgrade head && venv\Scripts\python.exe -m uvicorn main:app --reload --port 8000 --host 127.0.0.1"
 
 echo [2/2] Launching Frontend Server on http://localhost:5173 ...
 start "Coding Mentor - Frontend" cmd /k "cd /d "%~dp0frontend" && npm.cmd run dev -- --host 127.0.0.1 --port 5173"
