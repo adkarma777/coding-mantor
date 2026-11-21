@@ -2,6 +2,10 @@ j# Coding Mentor Bot - Future Roadmap
 
 *Last updated: Thu Oct 22 2026*
 
+> **Status update (2026-11-22):** Phase 1 (rate limiting) and Phase 2 (PostgreSQL) below are done.
+> So are production Docker images, Sentry hooks, LLM cost tracking, earned hint levels and a test suite.
+> See README.md and the git log for the current state. The tables below are kept for history.
+
 ---
 ## 🎯 Vision
 A Socratic AI mentoring platform for competitive programmers that scales from individual local use to 100K+ concurrent users, providing personalized guidance through coded problems via graduated hint levels and Socratic questioning.
