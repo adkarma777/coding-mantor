@@ -37,6 +37,7 @@ class ChatRequest(BaseModel):
     problem_number: Optional[str] = Field(default=None, max_length=10)
     escalate_hint: bool = False
     mode: Literal["socratic", "explain"] = "socratic"
+    language: Optional[Literal["Python", "C++", "Java", "JavaScript"]] = None
 
 
 class SessionSummary(BaseModel):

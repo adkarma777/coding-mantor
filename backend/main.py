@@ -261,6 +261,7 @@ async def _prepare_chat(req: ChatRequest, db: AsyncSession, user_id: str):
         focused_problem=focused_problem,
         summary=session.summary,
         mode=req.mode,
+        language=req.language,
     )
     return user, session, conversation, llm_kwargs
 

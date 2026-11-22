@@ -111,11 +111,22 @@ EXPLAIN_SYSTEM_PROMPT = (
 )
 
 
-def build_system_prompt(hint_level: int = 1, mode: str = "socratic") -> str:
+CODE_LANGUAGES = ("Python", "C++", "Java", "JavaScript")
+
+
+def _language_rule(language: str | None) -> str:
+    if language not in CODE_LANGUAGES:
+        return ""
+    return f"\n\nWhen you show code, write it in {language} (the user's preferred language)."
+
+
+def build_system_prompt(hint_level: int = 1, mode: str = "socratic", language: str | None = None) -> str:
     if mode == "explain":
-        return EXPLAIN_SYSTEM_PROMPT
+        return EXPLAIN_SYSTEM_PROMPT + _language_rule(language)
     level = hint_level if hint_level in HINT_LEVEL_RULES else 1
-    return f"{SOCRATIC_BASE}\n\n{HINT_LEVEL_RULES[level]}"
+    prompt = f"{SOCRATIC_BASE}\n\n{HINT_LEVEL_RULES[level]}"
+    # Only level 3 allows real code; levels 1-2 stay language-agnostic.
+    return prompt + _language_rule(language) if level == 3 else prompt
 
 
 # ── Token / summary thresholds
@@ -440,10 +451,11 @@ async def get_mentor_response_stream(
     focused_problem: str = "",
     summary: str = "",
     mode: str = "socratic",
+    language: str | None = None,
 ) -> AsyncGenerator[dict, None]:
     """Yield {"chunk", "model", "done": False} events, then one final
     {"chunk": "", "model", "done": True, "result": LLMResult}."""
-    system = build_system_prompt(hint_level, mode)
+    system = build_system_prompt(hint_level, mode, language)
     messages = build_messages(conversation, contest_context, focused_problem, summary)
     result = LLMResult()
 
@@ -467,11 +479,12 @@ async def get_mentor_response(
     focused_problem: str = "",
     summary: str = "",
     mode: str = "socratic",
+    language: str | None = None,
 ) -> dict:
     """Blocking variant: {"reply", "model", "result": LLMResult}."""
     result = LLMResult()
     async for event in get_mentor_response_stream(
-        conversation, contest_context, hint_level, focused_problem, summary, mode
+        conversation, contest_context, hint_level, focused_problem, summary, mode, language
     ):
         if event["done"]:
             result = event["result"]

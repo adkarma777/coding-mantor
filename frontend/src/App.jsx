@@ -152,6 +152,8 @@ export default function App() {
         contest_input: contestInput || undefined,
         problem_number: selectedProblem?.number || undefined,
         mode: mode,
+        // Set in the settings panel; used for code in explain mode / level-3 scaffolds.
+        language: localStorage.getItem('preferredLanguage') || undefined,
       }, (chunkData) => {
         if (isFirstChunk) {
           setLoading(false)
@@ -294,8 +296,8 @@ export default function App() {
           {/* Sidebar */}
           <aside
             className={`
-              fixed md:static inset-y-0 left-0 z-40
-              sidebar-gemini flex flex-col flex-shrink-0 py-4 relative
+              fixed md:relative inset-y-0 left-0 z-40
+              sidebar-gemini flex flex-col flex-shrink-0 py-4 overflow-hidden
               transform transition-transform duration-200 ease-out
               ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0
             `}
@@ -304,16 +306,16 @@ export default function App() {
             {/* Header */}
             <div className="px-4 mb-6">
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3 px-2">
+                <div className="flex items-center gap-2.5 pl-1 min-w-0">
                   <div
-                    className="w-8 h-8 rounded-full flex items-center justify-center"
+                    className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0"
                     style={{ background: 'linear-gradient(135deg, #8ab4f8, #c084fc)' }}
                   >
                     <Bot size={15} className="text-white" />
                   </div>
-                  <span className="font-medium text-foreground text-sm">Coding Mentor</span>
+                  <span className="font-medium text-foreground text-sm truncate">Coding Mentor</span>
                 </div>
-                <div className="flex items-center gap-2 ml-auto">
+                <div className="flex items-center gap-2 ml-auto flex-shrink-0">
                   <button
                     onClick={() => setSettingsOpen(true)}
                     className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
@@ -334,7 +336,7 @@ export default function App() {
             </div>
 
             {/* Scrollable content */}
-            <div className="flex-1 overflow-y-auto scrollbar-hide px-4">
+            <div className="flex-1 overflow-y-auto overflow-x-hidden scrollbar-hide px-4">
               <ModeToggle mode={mode} onChange={setMode} />
 
               <div className="mb-4">
@@ -351,12 +353,12 @@ export default function App() {
                     onKeyDown={e => e.key === 'Enter' && handleContestLookup()}
                     placeholder="LC 435 or CF 950"
                     maxLength={100}
-                    className="flex-1 bg-muted rounded-xl px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none border border-transparent focus:border-border transition-all"
+                    className="flex-1 min-w-0 bg-muted rounded-xl px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none border border-transparent focus:border-border transition-all"
                   />
                   <button
                     onClick={handleContestLookup}
                     disabled={contestLoading}
-                    className="p-2 rounded-xl transition-all disabled:opacity-40"
+                    className="flex-shrink-0 p-2 rounded-xl transition-all disabled:opacity-40"
                     style={{ background: 'linear-gradient(135deg, #8ab4f8, #c084fc)' }}
                     aria-label="Look up contest"
                   >

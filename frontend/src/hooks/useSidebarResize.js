@@ -1,7 +1,14 @@
 import { useRef, useState } from 'react'
 
+// Mobile: an overlay drawer, most of the screen. Desktop: wide enough that
+// contest problem titles aren't cut down to a letter or two.
+const defaultWidth = () =>
+  typeof window !== 'undefined' && window.innerWidth < 768
+    ? Math.min(300, Math.round(window.innerWidth * 0.85))
+    : 256
+
 /** Drag-to-resize sidebar width, clamped to [min, max] px. */
-export function useSidebarResize(initial = 208, min = 160, max = 400) {
+export function useSidebarResize(initial = defaultWidth(), min = 200, max = 400) {
   const [width, setWidth] = useState(initial)
   const resizing = useRef(false)
 
