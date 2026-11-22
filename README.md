@@ -58,7 +58,7 @@ Everything else (rate limits, LLM models and timeouts, DB pool, Sentry) is docum
 ## Development
 
 ```bash
-cd backend && venv\Scripts\python -m pytest     # 94 tests, own throwaway Postgres, all LLM calls mocked
+cd backend && venv\Scripts\python -m pytest     # 104 tests, own throwaway Postgres, all LLM calls mocked
 cd frontend && npm run lint && npm run build
 ```
 
