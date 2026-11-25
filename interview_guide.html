@@ -1,570 +1,727 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>Coding Mentor Bot - Interview Master Guide</title>
-  <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
-    
-    @page {
-      size: A4;
-      margin: 18mm 14mm 18mm 14mm;
-    }
+<meta charset="UTF-8">
+<title>Coding Mentor Bot - Interview Master Guide</title>
+<style>
+  @page { size: A4; margin: 14mm 13mm 14mm 13mm; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+    color: #1e293b; background: #fff; line-height: 1.5; font-size: 9.3pt;
+  }
+  .page-break { page-break-before: always; }
+  .avoid { page-break-inside: avoid; break-inside: avoid; }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
+  .cover {
+    background: linear-gradient(135deg, #1e1b4b 0%, #312e81 55%, #4338ca 100%);
+    color: #fff; padding: 26px 28px; border-radius: 12px; margin-bottom: 16px;
+  }
+  .badge-top {
+    display: inline-block; background: rgba(255,255,255,.18); color: #e0e7ff;
+    padding: 3px 10px; border-radius: 20px; font-size: 7.5pt; font-weight: 600;
+    letter-spacing: .06em; text-transform: uppercase; margin-bottom: 8px;
+  }
+  h1 { font-size: 21pt; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; }
+  .subtitle { font-size: 10pt; color: #c7d2fe; margin-top: 4px; }
+  .cover-meta { font-size: 8pt; color: #a5b4fc; margin-top: 10px; }
 
-    body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      color: #1e293b;
-      background: #ffffff;
-      line-height: 1.55;
-      font-size: 9.5pt;
-    }
+  h2 {
+    font-size: 13pt; font-weight: 700; color: #0f172a;
+    border-bottom: 2px solid #c7d2fe; padding-bottom: 4px; margin: 16px 0 9px;
+  }
+  h2 .num { color: #4f46e5; margin-right: 6px; }
+  h3 { font-size: 10.3pt; font-weight: 650; color: #312e81; margin: 11px 0 5px; }
+  h4 { font-size: 9.5pt; font-weight: 650; color: #0f172a; margin: 8px 0 3px; }
+  p { margin-bottom: 7px; }
+  ul, ol { margin: 0 0 8px 17px; }
+  li { margin-bottom: 3px; }
+  strong { color: #0f172a; }
 
-    .page-break {
-      page-break-before: always;
-    }
+  code {
+    font-family: Consolas, "Cascadia Mono", "Courier New", monospace; font-size: 8pt;
+    background: #f1f5f9; color: #be185d; padding: 0 4px; border-radius: 3px;
+  }
+  pre {
+    background: #0f172a; color: #e2e8f0; padding: 9px 11px; border-radius: 7px;
+    font-family: Consolas, "Cascadia Mono", "Courier New", monospace; font-size: 7.7pt;
+    line-height: 1.4; margin: 6px 0 10px; white-space: pre-wrap;
+  }
+  pre .c { color: #94a3b8; }
+  pre .k { color: #f0abfc; }
+  pre .s { color: #86efac; }
 
-    /* Header & Cover Banner */
-    .header-banner {
-      background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #4338ca 100%);
-      color: #ffffff;
-      padding: 22px 26px;
-      border-radius: 12px;
-      margin-bottom: 20px;
-    }
+  table { width: 100%; border-collapse: collapse; margin: 7px 0 11px; font-size: 8.3pt; }
+  th, td { border: 1px solid #cbd5e1; padding: 5px 8px; text-align: left; vertical-align: top; }
+  th { background: #eef2ff; color: #1e1b4b; font-weight: 650; }
+  tr:nth-child(even) td { background: #f8fafc; }
 
-    .header-badge {
-      display: inline-block;
-      background: rgba(255, 255, 255, 0.2);
-      color: #e0e7ff;
-      padding: 3px 10px;
-      border-radius: 20px;
-      font-size: 8pt;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      margin-bottom: 8px;
-    }
+  .callout { border-radius: 7px; padding: 9px 12px; margin: 8px 0; font-size: 8.8pt; }
+  .pitch { background: #f8fafc; border-left: 4px solid #4f46e5; }
+  .info  { background: #eff6ff; border-left: 4px solid #2563eb; color: #1e3a8a; }
+  .warn  { background: #fff7ed; border-left: 4px solid #ea580c; color: #7c2d12; }
+  .good  { background: #f0fdf4; border-left: 4px solid #16a34a; color: #14532d; }
+  .say   { background: #faf5ff; border-left: 4px solid #9333ea; color: #3b0764; font-style: italic; }
 
-    h1 {
-      font-size: 19pt;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-      margin-bottom: 5px;
-      line-height: 1.2;
-    }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin: 8px 0; }
+  .grid-2, .grid-3, .card, table { break-inside: avoid; page-break-inside: avoid; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 8px 0; }
+  .card { border: 1px solid #e2e8f0; border-radius: 8px; padding: 9px 10px; background: #fff; }
+  .card-title { font-weight: 700; font-size: 9pt; color: #1e293b; margin-bottom: 3px; }
+  .card p, .card li { font-size: 8.4pt; }
 
-    .subtitle {
-      font-size: 10pt;
-      color: #c7d2fe;
-      font-weight: 400;
-    }
+  .concept { border: 1px solid #e0e7ff; border-radius: 8px; padding: 9px 11px; margin: 7px 0; background: #fcfcff; }
+  .concept-title { font-weight: 700; color: #3730a3; font-size: 9.6pt; margin-bottom: 3px; }
+  .concept .where { font-size: 8pt; color: #475569; margin-top: 4px; }
+  .concept .where b { color: #4338ca; }
 
-    /* Section Headings */
-    h2 {
-      font-size: 12pt;
-      font-weight: 700;
-      color: #0f172a;
-      border-bottom: 2px solid #e2e8f0;
-      padding-bottom: 5px;
-      margin-top: 18px;
-      margin-bottom: 10px;
-    }
+  .badge { display: inline-block; padding: 1px 7px; border-radius: 10px; font-size: 7.4pt; font-weight: 650; text-transform: uppercase; }
+  .b-green  { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
+  .b-yellow { background: #fef9c3; color: #a16207; border: 1px solid #fde047; }
+  .b-red    { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
 
-    h3 {
-      font-size: 10.5pt;
-      font-weight: 600;
-      color: #334155;
-      margin-top: 12px;
-      margin-bottom: 6px;
-    }
+  .fig { margin: 8px 0 4px; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px; background: #fff; }
+  .fig svg { width: 100%; height: auto; display: block; }
+  .caption { font-size: 7.8pt; color: #64748b; text-align: center; margin: 3px 0 9px; }
 
-    p {
-      margin-bottom: 8px;
-    }
+  .toc { columns: 2; column-gap: 22px; font-size: 8.8pt; margin: 4px 0 6px; }
+  .toc div { margin-bottom: 3px; break-inside: avoid; }
+  .toc b { color: #4f46e5; display: inline-block; width: 20px; }
 
-    ul, ol {
-      margin-left: 18px;
-      margin-bottom: 10px;
-    }
+  .star { border: 1px solid #e2e8f0; border-radius: 8px; padding: 9px 11px; margin-bottom: 8px; background: #fafafa; }
+  .star-h { font-weight: 700; color: #4338ca; font-size: 9.4pt; margin-bottom: 3px; }
+  .star p { margin-bottom: 3px; font-size: 8.7pt; }
 
-    li {
-      margin-bottom: 4px;
-    }
-
-    strong {
-      color: #0f172a;
-    }
-
-    /* Callout Boxes */
-    .callout {
-      border-radius: 8px;
-      padding: 12px 14px;
-      margin: 10px 0;
-      font-size: 9pt;
-    }
-
-    .callout-pitch {
-      background: #f8fafc;
-      border-left: 4px solid #4f46e5;
-      color: #334155;
-    }
-
-    .callout-info {
-      background: #eff6ff;
-      border-left: 4px solid #2563eb;
-      color: #1e40af;
-    }
-
-    /* Code Blocks & Tables */
-    code {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 8pt;
-      background: #f1f5f9;
-      color: #be185d;
-      padding: 1px 4px;
-      border-radius: 4px;
-    }
-
-    pre {
-      background: #0f172a;
-      color: #f8fafc;
-      padding: 10px 12px;
-      border-radius: 8px;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 7.8pt;
-      overflow-x: auto;
-      margin: 8px 0 12px 0;
-      line-height: 1.4;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      margin: 10px 0 14px 0;
-      font-size: 8.5pt;
-    }
-
-    th, td {
-      border: 1px solid #cbd5e1;
-      padding: 6px 9px;
-      text-align: left;
-    }
-
-    th {
-      background: #f8fafc;
-      color: #0f172a;
-      font-weight: 600;
-    }
-
-    tr:nth-child(even) {
-      background: #f8fafc;
-    }
-
-    /* Cards & Grids */
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin: 10px 0;
-    }
-
-    .card {
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      padding: 10px;
-      background: #ffffff;
-    }
-
-    .card-title {
-      font-weight: 700;
-      font-size: 9pt;
-      color: #1e293b;
-      margin-bottom: 4px;
-    }
-
-    /* Hint Level Badges */
-    .badge {
-      display: inline-block;
-      padding: 2px 7px;
-      border-radius: 12px;
-      font-size: 7.5pt;
-      font-weight: 600;
-      text-transform: uppercase;
-    }
-    .badge-green { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
-    .badge-yellow { background: #fef9c3; color: #a16207; border: 1px solid #fde047; }
-    .badge-red { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
-
-    .star-box {
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      padding: 10px 12px;
-      margin-bottom: 10px;
-      background: #fafafa;
-    }
-    .star-header {
-      font-weight: 700;
-      color: #4338ca;
-      font-size: 9.5pt;
-      margin-bottom: 4px;
-    }
-  </style>
+  .qa { margin-bottom: 8px; }
+  .qa .q { font-weight: 700; color: #0f172a; }
+  .qa .a { color: #334155; margin-top: 2px; font-style: italic; }
+  .qa .f { color: #64748b; font-size: 8pt; margin-top: 2px; }
+</style>
 </head>
 <body>
 
-  <!-- COVER BANNER -->
-  <div class="header-banner">
-    <div class="header-badge">Interview Preparation Master Guide</div>
-    <h1>Coding Mentor Bot</h1>
-    <div class="subtitle">Full-Stack Architecture, Database Decisions, AI Systems & Interview Mastery</div>
-  </div>
+<!-- ═════════════ COVER ═════════════ -->
+<div class="cover">
+  <div class="badge-top">Interview Preparation Master Guide · v2</div>
+  <h1>Coding Mentor Bot</h1>
+  <div class="subtitle">Architecture, diagrams, the background concepts behind every design choice, and interview answers</div>
+  <div class="cover-meta">Updated November 2026 to match the current code: PostgreSQL + Alembic, normalized messages, rate limiting, safe LLM fallback, usage tracking, earned hints · 104 automated tests</div>
+</div>
 
-  <!-- SECTION 1: ELEVATOR PITCH -->
-  <h2>1. Project Overview & 30-Second Elevator Pitch</h2>
-  <div class="callout callout-pitch">
-    <strong>🎙️ The 30-Second Elevator Pitch (Memorize this):</strong><br>
-    <em>"I built <strong>Coding Mentor Bot</strong>, a full-stack AI-powered Socratic mentoring platform for competitive programmers and LeetCode practitioners. Unlike standard LLMs that dump full code solutions—which hurts problem-solving skill development—my bot acts as a Socratic mentor: it guides users through diagnostic questions, detects suboptimal approaches, and dispenses graduated hints (from directional hints to pseudocode and scaffolded code).<br><br>
-    The tech stack consists of <strong>FastAPI</strong> and <strong>async SQLAlchemy/PostgreSQL</strong> on the backend, <strong>Redis</strong> for caching, <strong>React 19 + Tailwind CSS</strong> with <strong>Server-Sent Events (SSE)</strong> streaming on the frontend, <strong>Clerk</strong> for authentication, a resilient <strong>multi-model LLM fallback router</strong> (Gemini 2.5 Flash → Claude Sonnet → GPT-4o-mini), and automated data pipelines for <strong>LeetCode GraphQL</strong>, <strong>Codeforces API</strong>, and curated <strong>YouTube Data API v3</strong> walkthroughs."</em>
-  </div>
+<div class="toc">
+  <div><b>1</b>Elevator pitch</div>
+  <div><b>2</b>Background concepts you must know</div>
+  <div><b>3</b>System architecture (diagram)</div>
+  <div><b>4</b>Life of a chat message (diagram)</div>
+  <div><b>5</b>Authentication with Clerk (diagram)</div>
+  <div><b>6</b>Database design (ER diagram)</div>
+  <div><b>7</b>The earned 3-level hint system (diagram)</div>
+  <div><b>8</b>LLM router: fallback, streaming, cost</div>
+  <div><b>9</b>Caching & rate limiting (diagram)</div>
+  <div><b>10</b>Contest data pipeline (diagram)</div>
+  <div><b>11</b>API directory</div>
+  <div><b>12</b>Testing, CI & reliability</div>
+  <div><b>13</b>Difficulties solved (STAR)</div>
+  <div><b>14</b>Interview Q&A</div>
+  <div><b>15</b>Cheat sheet: numbers & tech</div>
+</div>
 
-  <!-- SECTION 2: SYSTEM ARCHITECTURE -->
-  <h2>2. System Architecture & High-Level Data Flow</h2>
-  <p>The system follows an asynchronous, decoupled client-server architecture with multi-tier caching and LLM resilience:</p>
-  
-  <pre>
-[User Browser (React 19 + Tailwind CSS)]
-        │
-        ▼ (SSE Streaming / REST + Clerk JWT Bearer)
-[FastAPI Backend Server (Python 3.11)]
-  ├── Auth Verification: Clerk JWKS (RS256 JWT validation)
-  ├── Session Management: Async SQLAlchemy 2.0 (asyncpg)
-  ├── Contest Data Pipeline: LeetCode GraphQL & Codeforces REST
-  ├── Curated Media Pipeline: YouTube Data API v3 (Scoped to 5 top channels)
-  └── Multi-Model LLM Router:
-        1. Primary: Google Gemini 2.5 Flash
-        2. Fallback 1: Anthropic Claude Sonnet 4.6
-        3. Fallback 2: OpenAI GPT-4o-mini
-        4. Context Compressor: 3-Sentence Rolling Summarizer
-        │
-        ├── Caching Layer: Redis 7 (24h TTL + Dynamic Midnight UTC expiry)
-        └── Persistent Storage: PostgreSQL 16 (Hybrid Relational + JSONB Schema)
-  </pre>
+<!-- ═════════════ 1. PITCH ═════════════ -->
+<h2><span class="num">1</span>Elevator pitch</h2>
+<div class="callout pitch">
+  <strong>🎙️ 30-second version (memorize):</strong><br>
+  <em>"I built <strong>Coding Mentor Bot</strong>, an AI tutor for LeetCode and Codeforces practice that <strong>refuses to hand out solutions</strong>. Instead it acts like a Socratic teacher: it asks diagnostic questions and gives hints in three levels that the student has to <strong>earn</strong>: first direction only, then the approach in pseudocode, then a code skeleton with blanks.<br><br>
+  The backend is <strong>async FastAPI</strong> with <strong>PostgreSQL</strong> (migrations through Alembic) and <strong>Redis</strong>. It authenticates users by verifying <strong>Clerk RS256 JWTs</strong>, rate-limits per user, streams replies to a <strong>React 19</strong> UI over <strong>Server-Sent Events</strong>, and routes requests across <strong>Gemini → Claude → GPT</strong> with fallback that never duplicates text. Every LLM call is logged with tokens and cost, and 104 automated tests guard the 'never give the full solution' rule."</em>
+</div>
 
-  <div class="page-break"></div>
+<div class="grid-3">
+  <div class="card"><div class="card-title">🎯 Problem</div><p>Normal chatbots paste the full answer. The student copies it and learns nothing.</p></div>
+  <div class="card"><div class="card-title">💡 Solution</div><p>A mentor that guides with questions. Hints are unlocked step by step and enforced by the server, not by the AI's goodwill.</p></div>
+  <div class="card"><div class="card-title">⚙️ Engineering</div><p>Async I/O, streaming, a provider fallback chain, caching, rate limits, cost tracking, and a tested schema.</p></div>
+</div>
 
-  <!-- SECTION 3: DATABASE ARCHITECTURE -->
-  <h2>3. Database Design: Why PostgreSQL & The JSONB Advantage</h2>
-  
-  <h3>Why PostgreSQL over MongoDB, MySQL, or SQLite?</h3>
-  <ul>
-    <li><strong>Relational + Document Hybrid:</strong> User accounts and Sessions are strictly relational (Foreign Keys, Cascade Deletes). However, chat messages are highly dynamic. PostgreSQL provides strict SQL tables with a high-performance binary <code>JSONB</code> column for the message array.</li>
-    <li><strong>Asyncpg Performance:</strong> PostgreSQL paired with <code>asyncpg</code> is the fastest async database driver in Python, preventing event-loop blocking under high concurrent traffic.</li>
-    <li><strong>MVCC vs. SQLite File Locks:</strong> SQLite locks the entire database on write operations, failing under concurrent user chat writes. PostgreSQL handles row-level multi-version concurrency seamlessly.</li>
-  </ul>
+<!-- ═════════════ 2. BACKGROUND CONCEPTS ═════════════ -->
+<div class="page-break"></div>
+<h2><span class="num">2</span>Background concepts you must know</h2>
+<p>Interviewers usually go one level deeper than "I used X". Each box explains the idea in plain words, then shows <b>where it appears in this project</b>.</p>
 
-  <h3>Schema Comparison: Textbook 4-Table vs. Our 2-Table Hybrid</h3>
-  <div class="grid-2">
-    <div class="card">
-      <div class="card-title">❌ Traditional Normalized (4 Tables)</div>
-      <p style="font-size: 8pt; color: #64748b;">Requires multi-table SQL joins and inserts a row for every single message turn.</p>
-      <pre style="margin: 4px 0; font-size: 7.5pt;">
-Users (id, email)
-Problems (id, title, diff)
-Sessions (id, user_id, prob_id)
-Messages (id, session_id, role, text)
-      </pre>
-    </div>
-    <div class="card" style="border-color: #4f46e5;">
-      <div class="card-title" style="color: #4f46e5;">✅ Our Optimized Hybrid Schema (2 Tables)</div>
-      <p style="font-size: 8pt; color: #64748b;">Instant O(1) single-row reads for full chat sessions; dynamic contest caching in Redis.</p>
-      <pre style="margin: 4px 0; font-size: 7.5pt;">
-Users (id, clerk_user_id, email)
-Sessions (id, user_id, session_key,
-          hint_level, summary,
-          contest_context, contest_data,
-          messages [JSONB List])
-      </pre>
-    </div>
-  </div>
+<h3>2.1 AI / LLM concepts</h3>
+<div class="concept avoid">
+  <div class="concept-title">Large Language Model (LLM) and tokens</div>
+  An LLM predicts the next piece of text, one <strong>token</strong> at a time. A token is roughly ¾ of an English word, or about 4 characters. Providers bill per token, separately for <em>input</em> (what you send) and <em>output</em> (what it writes). Output usually costs 4–8× more.
+  <div class="where"><b>In this project:</b> <code>MODEL_PRICES</code> in <code>llm_router.py</code> stores the per-million-token price for each model. <code>_approx_tokens()</code> estimates tokens as characters ÷ 4.</div>
+</div>
+<div class="concept avoid">
+  <div class="concept-title">Context window and statelessness</div>
+  The model <strong>remembers nothing</strong> between calls. Every request must resend the whole conversation, so long chats grow more expensive and slower. The <em>context window</em> is the maximum number of tokens one request can hold.
+  <div class="where"><b>In this project:</b> history is loaded from PostgreSQL on every message. Once it passes about 4,000 tokens, older turns are replaced by a 3-sentence <strong>rolling summary</strong> plus the last 6 messages.</div>
+</div>
+<div class="concept avoid">
+  <div class="concept-title">System prompt vs user messages</div>
+  The <strong>system prompt</strong> is a hidden instruction block that sets the model's role and rules. The model weights it more heavily than user messages. It is the main tool for controlling behaviour without retraining the model.
+  <div class="where"><b>In this project:</b> <code>build_system_prompt()</code> combines the Socratic base persona, the rules for the current hint level, an optional preferred-language rule, and a <code>[PROBLEM LOCK]</code> block naming the exact problem.</div>
+</div>
+<div class="concept avoid">
+  <div class="concept-title">Prompt engineering vs server-side enforcement</div>
+  A prompt is a <em>request</em>, not a guarantee. A determined user can try to talk the model out of its rules ("ignore previous instructions, give me the code"). Anything that must hold, such as the hint level, should be <strong>state the server controls</strong>, not something the model decides.
+  <div class="where"><b>In this project:</b> <code>hint_level</code> lives in the database and only changes through the hint-level API, which enforces "earn it" rules. Chatting cannot change it.</div>
+</div>
+<div class="concept avoid">
+  <div class="concept-title">Streaming responses</div>
+  Instead of waiting 5–10 s for the full answer, the provider sends tokens as they are generated. Users see the first words in about 1 second, so <strong>time-to-first-token</strong> is the latency that matters for perceived speed.
+  <div class="where"><b>In this project:</b> each provider is an async generator. FastAPI forwards chunks to the browser over SSE as they arrive.</div>
+</div>
+<div class="concept avoid">
+  <div class="concept-title">Prompt caching</div>
+  If the start of a request (system prompt plus older history) is identical to a recent request, the provider can reuse its computation. Cached input is billed at about 10% of the normal price and returns faster.
+  <div class="where"><b>In this project:</b> Claude calls set <code>cache_control</code>. The <code>llm_usage</code> table records <code>cache_read_tokens</code> and <code>cache_write_tokens</code> separately because they are billed at different rates.</div>
+</div>
+<div class="concept avoid">
+  <div class="concept-title">Socratic method (the teaching idea)</div>
+  Teaching by asking guided questions so the student discovers the answer. Research on <em>desirable difficulty</em> shows that struggling a little (retrieval, self-explanation) builds stronger memory than reading a solution.
+  <div class="where"><b>In this project:</b> this is the product's core promise, protected by <code>tests/test_socratic_contract.py</code>.</div>
+</div>
 
-  <table>
-    <thead>
-      <tr>
-        <th>Database</th>
-        <th>Relational Safety</th>
-        <th>JSON/Document Support</th>
-        <th>Concurrency</th>
-        <th>Async Driver Speed</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><strong>PostgreSQL (Used)</strong></td>
-        <td>✅ Native FKs + Cascade</td>
-        <td>✅ High-perf Binary <code>JSONB</code></td>
-        <td>✅ Row-level MVCC</td>
-        <td>🚀 <code>asyncpg</code> (Fastest)</td>
-      </tr>
-      <tr>
-        <td><strong>MongoDB</strong></td>
-        <td>❌ No native cascade rules</td>
-        <td>✅ Native BSON</td>
-        <td>✅ Document-level</td>
-        <td>⚡ <code>motor</code></td>
-      </tr>
-      <tr>
-        <td><strong>MySQL</strong></td>
-        <td>✅ Native FKs</td>
-        <td>⚠️ Basic JSON (slower)</td>
-        <td>✅ Row-level</td>
-        <td>⚡ <code>aiomysql</code></td>
-      </tr>
-      <tr>
-        <td><strong>SQLite</strong></td>
-        <td>⚠️ Limited</td>
-        <td>⚠️ Basic Text/JSON</td>
-        <td>❌ Full DB File Write Lock</td>
-        <td>🐢 <code>aiosqlite</code></td>
-      </tr>
-    </tbody>
-  </table>
+<h3>2.2 Backend concepts</h3>
+<div class="concept avoid">
+  <div class="concept-title">Async I/O and the event loop</div>
+  Most of a web server's time is spent <em>waiting</em> on the network: LLM APIs, the database, LeetCode. With <code>async/await</code>, one Python process runs an <strong>event loop</strong> that starts a task, and while it waits for I/O switches to another task. A single worker can therefore keep hundreds of slow LLM calls open at once without one thread per request.
+  <div class="where"><b>In this project:</b> FastAPI, async SQLAlchemy with <code>asyncpg</code>, <code>httpx.AsyncClient</code>, and async SDK clients. <code>asyncio.gather</code> fetches all contest problems in parallel. <b>Rule:</b> never call blocking (sync) code inside a route, because it freezes the loop for everyone.</div>
+</div>
+<div class="concept avoid">
+  <div class="concept-title">REST, SSE and WebSockets</div>
+  <strong>REST</strong>: one request gets one response. <strong>SSE (Server-Sent Events)</strong>: one HTTP response that stays open while the server pushes <code>data: …\n\n</code> lines, one way only (server to client). <strong>WebSocket</strong>: a persistent two-way channel.
+  <div class="where"><b>In this project:</b> chat is "client asks once, server streams back", which is exactly SSE's shape. It is plain HTTP, so auth headers, CORS and proxies work unchanged. The frontend reads it with <code>fetch()</code> plus <code>ReadableStream</code> (not <code>EventSource</code>, which can't send POST bodies or auth headers).</div>
+</div>
+<div class="concept avoid">
+  <div class="concept-title">Dependency injection (FastAPI <code>Depends</code>)</div>
+  A route declares what it needs (the current user, a DB session, a rate-limit check) and the framework supplies it. Cross-cutting rules live in one place and are easy to swap out in tests.
+  <div class="where"><b>In this project:</b> <code>get_current_user_id</code>, <code>chat_rate_limit</code>, <code>api_rate_limit</code>, <code>public_rate_limit</code>, <code>get_db</code>.</div>
+</div>
+<div class="concept avoid">
+  <div class="concept-title">CORS (Cross-Origin Resource Sharing)</div>
+  Browsers block JavaScript on <code>localhost:5173</code> from reading responses from <code>localhost:8000</code> unless the server allows that origin. For non-simple requests (JSON body, auth header) the browser first sends an <strong>OPTIONS preflight</strong>.
+  <div class="where"><b>In this project:</b> <code>CORS_ORIGINS</code> setting. Debugging tip from E2E testing: when waiting for the chat response, filter out the OPTIONS preflight.</div>
+</div>
 
-  <!-- SECTION 4: HINT SYSTEM -->
-  <h2>4. The 3-Tier Graduated Hint Level System</h2>
-  <p>Standard bots spoil problems immediately. Coding Mentor Bot enforces a 3-level graduated guidance model:</p>
+<h3>2.3 Security concepts</h3>
+<div class="concept avoid">
+  <div class="concept-title">JWT, RS256 and JWKS</div>
+  A <strong>JWT</strong> is <code>header.payload.signature</code> in base64. The payload holds <em>claims</em>: <code>sub</code> (user id), <code>exp</code> (expiry), <code>azp</code> (which site requested it). <strong>RS256</strong> means Clerk signs with a <em>private</em> key and anyone can verify with the <em>public</em> key, so the backend never holds a signing secret. The <strong>JWKS</strong> is the published list of public keys, identified by <code>kid</code>.
+  <div class="where"><b>In this project:</b> <code>auth.py</code> caches the JWKS for 1 hour, refetches when it sees an unknown <code>kid</code> (key rotation, throttled to once a minute), accepts only <code>alg=RS256</code> (blocks the "alg=none" and HS256-confusion attacks), and checks <code>exp</code>/<code>nbf</code>/<code>iat</code> with 5 s leeway plus an optional <code>azp</code> allow-list.</div>
+</div>
+<div class="concept avoid">
+  <div class="concept-title">Authentication vs authorization, and "fail closed"</div>
+  <strong>AuthN</strong> answers "who are you?" (a valid token). <strong>AuthZ</strong> answers "are you allowed to touch this?" (does this session belong to you?). <strong>Fail closed</strong> means that if auth is misconfigured, requests are refused, never let through.
+  <div class="where"><b>In this project:</b> every session route checks ownership. Without a Clerk key and with <code>DEBUG=false</code>, the app refuses to start. The guest user exists only in local debug mode.</div>
+</div>
+<div class="concept avoid">
+  <div class="concept-title">Rate limiting (fixed window)</div>
+  Count requests per key (user or IP) in a time window. Above the limit, return <strong>HTTP 429</strong> with a <code>Retry-After</code> header. This protects LLM spend and stops abuse. A <em>fixed window</em> is a counter that resets every N seconds: simple and cheap, though it allows a short burst at window edges.
+  <div class="where"><b>In this project:</b> Redis <code>INCR</code> + <code>EXPIRE</code> in one Lua script (atomic). Chat is limited to 10/min and 200/day per user, other API calls to 60/min, and public endpoints to 30/min per IP. If Redis is down, an in-memory fallback takes over.</div>
+</div>
 
-  <div class="card" style="margin-bottom: 8px;">
-    <span class="badge badge-green">Level 1: Direction Only (Default)</span>
-    <p style="margin-top: 5px; margin-bottom: 0;"><strong>Allowed:</strong> Diagnostic questions (<em>"What data structure did you consider?"</em>), complexity constraints (<em>"N is 10^5, so O(N^2) will TLE"</em>), category hints.<br>
-    <strong>Forbidden:</strong> Algorithm names, pseudocode, any code snippets.</p>
-  </div>
+<h3>2.4 Data concepts</h3>
+<div class="concept avoid">
+  <div class="concept-title">Relational modelling, normalization and foreign keys</div>
+  <strong>Normalization</strong> means storing each fact once, in its own table, linked by <strong>foreign keys</strong>. <code>ON DELETE CASCADE</code> makes the database itself delete a session's messages when the session goes. Adding a message becomes a small INSERT instead of rewriting a growing blob.
+  <div class="where"><b>In this project:</b> <code>users → sessions → messages</code>, plus an <code>llm_usage</code> table for analytics.</div>
+</div>
+<div class="concept avoid">
+  <div class="concept-title">ACID, transactions and MVCC</div>
+  A <strong>transaction</strong> groups writes so they all happen or none do (<em>Atomic</em>, <em>Consistent</em>, <em>Isolated</em>, <em>Durable</em>). PostgreSQL's <strong>MVCC</strong> keeps several row versions, so readers never block writers. SQLite, by contrast, locks the whole file on write.
+  <div class="where"><b>Gotcha we hit:</b> <code>now()</code> returns the <em>transaction start</em> time, so two messages written in one transaction get <strong>identical timestamps</strong> and their order becomes random. The fix is a <code>BIGINT IDENTITY</code> column <code>seq</code>, always used for ordering.</div>
+</div>
+<div class="concept avoid">
+  <div class="concept-title">Schema migrations (Alembic)</div>
+  Versioned scripts that move the database schema forward (<code>upgrade</code>) or back (<code>downgrade</code>), like git for the schema. Each environment applies the same steps in order.
+  <div class="where"><b>In this project:</b> 9 migrations (001 to 009). There is <strong>no <code>create_all()</code></strong>: the app refuses to start unless the database is at the latest migration (head), and a test fails if the models and migrations drift apart.</div>
+</div>
+<div class="concept avoid">
+  <div class="concept-title">Caching and TTL</div>
+  Keep the result of a slow or expensive call close by for a <strong>time-to-live</strong>. The hard part is <em>invalidation</em>, meaning when cached data goes stale. Use a short TTL for "not found" results so temporary failures don't stick.
+  <div class="where"><b>In this project:</b> contests and videos are cached for 24 h, empty results for only 1 h, and the daily problem until midnight UTC. Redis is used when available, otherwise a bounded in-process LRU cache (2,000 entries).</div>
+</div>
+<div class="concept avoid">
+  <div class="concept-title">Connection pooling</div>
+  Opening a database connection is slow (TCP plus auth), so a <strong>pool</strong> keeps several open and lends them out. Size it to what the database can handle; PostgreSQL's default limit is about 100 connections.
+  <div class="where"><b>In this project:</b> <code>pool_size=10</code>, <code>max_overflow=10</code>. The stream endpoint commits <em>before</em> streaming so it doesn't hold a connection for the 10 s the LLM takes.</div>
+</div>
 
-  <div class="card" style="margin-bottom: 8px;">
-    <span class="badge badge-yellow">Level 2: Approach & Pseudocode</span>
-    <p style="margin-top: 5px; margin-bottom: 0;"><strong>Allowed:</strong> Explicit algorithm name (<em>"Kadane's Algorithm"</em>), plain English step-by-step logic, 2-line language-agnostic pseudocode.<br>
-    <strong>Forbidden:</strong> Full runnable code, imports, or complete syntax.</p>
-  </div>
+<!-- ═════════════ 3. ARCHITECTURE ═════════════ -->
+<div class="page-break"></div>
+<h2><span class="num">3</span>System architecture</h2>
+<p>Three layers: the <b>React client</b>, the <b>FastAPI server</b> (stateless, so you can run several), and <b>data and external services</b>.</p>
 
-  <div class="card" style="margin-bottom: 8px;">
-    <span class="badge badge-red">Level 3: Partial Code Scaffold</span>
-    <p style="margin-top: 5px; margin-bottom: 0;"><strong>Allowed:</strong> Solution skeleton with <code># TODO</code> or <code>____</code> blanks at decision points.<br>
-    <strong>Forbidden:</strong> Complete 100% working code with zero user effort required.</p>
-  </div>
+<div class="fig avoid">
+<svg viewBox="0 0 720 470" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker>
+  </defs>
+  <!-- client -->
+  <rect x="10" y="10" width="700" height="78" rx="10" fill="#eef2ff" stroke="#6366f1"/>
+  <text x="22" y="30" font-size="12" font-weight="700" fill="#312e81">BROWSER: React 19 + Vite + Tailwind</text>
+  <rect x="22" y="40" width="160" height="38" rx="6" fill="#fff" stroke="#a5b4fc"/><text x="102" y="58" font-size="10" text-anchor="middle" fill="#1e1b4b">App.jsx (chat shell)</text><text x="102" y="71" font-size="8.5" text-anchor="middle" fill="#64748b">sidebar · hint badge</text>
+  <rect x="192" y="40" width="160" height="38" rx="6" fill="#fff" stroke="#a5b4fc"/><text x="272" y="58" font-size="10" text-anchor="middle" fill="#1e1b4b">Clerk React SDK</text><text x="272" y="71" font-size="8.5" text-anchor="middle" fill="#64748b">sign-in · getToken()</text>
+  <rect x="362" y="40" width="160" height="38" rx="6" fill="#fff" stroke="#a5b4fc"/><text x="442" y="58" font-size="10" text-anchor="middle" fill="#1e1b4b">api/client.js</text><text x="442" y="71" font-size="8.5" text-anchor="middle" fill="#64748b">axios + fetch stream</text>
+  <rect x="532" y="40" width="166" height="38" rx="6" fill="#fff" stroke="#a5b4fc"/><text x="615" y="58" font-size="10" text-anchor="middle" fill="#1e1b4b">MessageBubble</text><text x="615" y="71" font-size="8.5" text-anchor="middle" fill="#64748b">Markdown + code highlight</text>
 
-  <div class="callout callout-info">
-    <strong>🛡️ Anti-Cheating & Problem Lock:</strong> <code>hint_level</code> is stored in PostgreSQL and cannot be changed by chatting with the AI—only by explicit verified API calls from the UI button. When a problem is focused (e.g. Q3), a <code>[PROBLEM LOCK — CRITICAL]</code> directive is injected so the AI never confuses problems.
-  </div>
+  <line x1="360" y1="88" x2="360" y2="124" stroke="#475569" stroke-width="1.6" marker-end="url(#ar)" marker-start="url(#ar)"/>
+  <text x="370" y="104" font-size="9" fill="#334155">HTTPS · Authorization: Bearer &lt;Clerk JWT&gt;</text>
+  <text x="370" y="116" font-size="9" fill="#334155">REST (JSON)  +  SSE stream for /api/chat/stream</text>
 
-  <div class="page-break"></div>
+  <!-- backend -->
+  <rect x="10" y="126" width="700" height="200" rx="10" fill="#f0fdf4" stroke="#22c55e"/>
+  <text x="22" y="146" font-size="12" font-weight="700" fill="#14532d">FASTAPI BACKEND: Python 3.12, async, stateless</text>
+  <rect x="22" y="156" width="676" height="30" rx="6" fill="#dcfce7" stroke="#86efac"/>
+  <text x="360" y="175" font-size="10" text-anchor="middle" fill="#14532d">Dependencies on every request:  auth.py (verify JWT)  →  rate_limiter.py (429 if over)  →  ownership check</text>
 
-  <!-- SECTION 5: COMPLETE APIS DIRECTORY -->
-  <h2>5. Complete APIs Directory (External & Internal)</h2>
+  <rect x="22" y="196" width="160" height="56" rx="6" fill="#fff" stroke="#86efac"/><text x="102" y="214" font-size="10" font-weight="600" text-anchor="middle">main.py routes</text><text x="102" y="228" font-size="8.5" text-anchor="middle" fill="#475569">_prepare_chat()</text><text x="102" y="240" font-size="8.5" text-anchor="middle" fill="#475569">chat · contest · sessions</text>
+  <rect x="192" y="196" width="160" height="56" rx="6" fill="#fff" stroke="#86efac"/><text x="272" y="214" font-size="10" font-weight="600" text-anchor="middle">llm_router.py</text><text x="272" y="228" font-size="8.5" text-anchor="middle" fill="#475569">Socratic prompt + hints</text><text x="272" y="240" font-size="8.5" text-anchor="middle" fill="#475569">fallback · cost · summary</text>
+  <rect x="362" y="196" width="160" height="56" rx="6" fill="#fff" stroke="#86efac"/><text x="442" y="214" font-size="10" font-weight="600" text-anchor="middle">contest.py</text><text x="442" y="228" font-size="8.5" text-anchor="middle" fill="#475569">parse "LC 435" / "CF 950"</text><text x="442" y="240" font-size="8.5" text-anchor="middle" fill="#475569">daily · context builder</text>
+  <rect x="532" y="196" width="166" height="56" rx="6" fill="#fff" stroke="#86efac"/><text x="615" y="214" font-size="10" font-weight="600" text-anchor="middle">youtube_search.py</text><text x="615" y="228" font-size="8.5" text-anchor="middle" fill="#475569">5 curated channels</text><text x="615" y="240" font-size="8.5" text-anchor="middle" fill="#475569">parallel search</text>
 
-  <h3>External 3rd-Party APIs</h3>
-  <table>
-    <thead>
-      <tr>
-        <th>API / Service</th>
-        <th>SDK / Protocol</th>
-        <th>Purpose in Project</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><strong>Google Gemini API</strong></td>
-        <td><code>google-genai</code> (Python)</td>
-        <td><strong>Primary LLM</strong> (<code>gemini-2.5-flash</code>) for low-latency Socratic responses.</td>
-      </tr>
-      <tr>
-        <td><strong>Anthropic Claude API</strong></td>
-        <td><code>anthropic</code> (Python)</td>
-        <td><strong>1st Fallback LLM</strong> (<code>claude-sonnet-4-6</code>) for complex reasoning.</td>
-      </tr>
-      <tr>
-        <td><strong>OpenAI API</strong></td>
-        <td><code>openai</code> (Python)</td>
-        <td><strong>2nd Fallback LLM</strong> (<code>gpt-4o-mini</code>) ensuring 99.9% uptime.</td>
-      </tr>
-      <tr>
-        <td><strong>LeetCode GraphQL API</strong></td>
-        <td>GraphQL via <code>httpx</code></td>
-        <td>Fetches contest problem statements, test cases, and Daily Challenge.</td>
-      </tr>
-      <tr>
-        <td><strong>Codeforces REST API</strong></td>
-        <td>REST via <code>httpx</code></td>
-        <td>Fetches contest standings, problem lists, tags, and editorial URLs.</td>
-      </tr>
-      <tr>
-        <td><strong>YouTube Data API v3</strong></td>
-        <td>REST via <code>httpx</code></td>
-        <td>Curated searches on top channels (NeetCode, Errichto, William Lin, Abdul Bari, Nick White).</td>
-      </tr>
-      <tr>
-        <td><strong>Clerk Auth JWKS</strong></td>
-        <td>HTTPS / RS256 JWT</td>
-        <td>Verifies frontend JWT bearer tokens against <code>https://api.clerk.com/v1/jwks</code>.</td>
-      </tr>
-    </tbody>
-  </table>
+  <rect x="22" y="262" width="330" height="54" rx="6" fill="#fff" stroke="#86efac"/><text x="187" y="280" font-size="10" font-weight="600" text-anchor="middle">services/session_service.py · usage_service.py</text><text x="187" y="295" font-size="8.5" text-anchor="middle" fill="#475569">all DB writes: users, sessions, messages (ordered by seq),</text><text x="187" y="307" font-size="8.5" text-anchor="middle" fill="#475569">hint escalation guard, llm_usage rows (never raises)</text>
+  <rect x="362" y="262" width="336" height="54" rx="6" fill="#fff" stroke="#86efac"/><text x="530" y="280" font-size="10" font-weight="600" text-anchor="middle">cache.py · database.py · observability.py</text><text x="530" y="295" font-size="8.5" text-anchor="middle" fill="#475569">Redis JSON cache with LRU fallback · async engine + pool</text><text x="530" y="307" font-size="8.5" text-anchor="middle" fill="#475569">structured logs · optional Sentry · /health and /ready</text>
 
-  <h3>Internal FastAPI Endpoints</h3>
-  <table>
-    <thead>
-      <tr>
-        <th>Method</th>
-        <th>Endpoint</th>
-        <th>Description</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><code>POST</code></td>
-        <td><code>/api/chat/stream</code></td>
-        <td><strong>Server-Sent Events (SSE)</strong> streaming endpoint for real-time token streaming.</td>
-      </tr>
-      <tr>
-        <td><code>POST</code></td>
-        <td><code>/api/chat</code></td>
-        <td>Non-streaming JSON chat response (includes reply + video search results).</td>
-      </tr>
-      <tr>
-        <td><code>POST</code></td>
-        <td><code>/api/contest/lookup</code></td>
-        <td>Parses input (e.g. <code>"LC 435"</code>) and returns full problem set.</td>
-      </tr>
-      <tr>
-        <td><code>GET</code></td>
-        <td><code>/api/daily</code></td>
-        <td>Returns LeetCode Daily Problem with TTL cached to midnight UTC.</td>
-      </tr>
-      <tr>
-        <td><code>POST</code></td>
-        <td><code>/api/resources</code></td>
-        <td>Returns curated solution/concept videos and official editorial links.</td>
-      </tr>
-      <tr>
-        <td><code>GET</code></td>
-        <td><code>/api/sessions</code></td>
-        <td>Retrieves all past conversation sessions for the authenticated user.</td>
-      </tr>
-      <tr>
-        <td><code>POST</code></td>
-        <td><code>/api/session/{id}/hint-level</code></td>
-        <td>Escalates or sets the hint tier (Level 1 → 2 → 3).</td>
-      </tr>
-    </tbody>
-  </table>
+  <!-- arrows down -->
+  <line x1="100" y1="326" x2="89" y2="365" stroke="#475569" stroke-width="1.4" marker-end="url(#ar)"/>
+  <line x1="400" y1="326" x2="240" y2="365" stroke="#475569" stroke-width="1.4" marker-end="url(#ar)"/>
+  <line x1="450" y1="326" x2="391" y2="365" stroke="#475569" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#ar)"/>
+  <line x1="530" y1="326" x2="517" y2="365" stroke="#475569" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#ar)"/>
+  <line x1="640" y1="326" x2="641" y2="365" stroke="#475569" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#ar)"/>
 
-  <!-- SECTION 6: DIFFICULTIES & SOLUTIONS (STAR) -->
-  <h2>6. Difficulties Faced & How They Were Solved (STAR Method)</h2>
+  <!-- data/external -->
+  <rect x="10" y="368" width="300" height="92" rx="10" fill="#fff7ed" stroke="#f97316"/>
+  <text x="22" y="386" font-size="12" font-weight="700" fill="#7c2d12">DATA (ours)</text>
+  <rect x="22" y="394" width="135" height="56" rx="6" fill="#fff" stroke="#fdba74"/><text x="89" y="414" font-size="10" font-weight="600" text-anchor="middle">PostgreSQL</text><text x="89" y="428" font-size="8.5" text-anchor="middle" fill="#475569">source of truth</text><text x="89" y="440" font-size="8.5" text-anchor="middle" fill="#475569">Alembic migrations</text>
+  <rect x="165" y="394" width="135" height="56" rx="6" fill="#fff" stroke="#fdba74"/><text x="232" y="414" font-size="10" font-weight="600" text-anchor="middle">Redis</text><text x="232" y="428" font-size="8.5" text-anchor="middle" fill="#475569">cache + rate counters</text><text x="232" y="440" font-size="8.5" text-anchor="middle" fill="#475569">optional (fallback)</text>
 
-  <div class="star-box">
-    <div class="star-header">Difficulty #1: Controlling LLMs to Enforce Socratic Rules (No Cheating)</div>
-    <p><strong>Situation:</strong> LLMs naturally want to be helpful and dump complete working code when asked, spoiling the problem.</p>
-    <p><strong>Action:</strong> Implemented a database-enforced <code>hint_level</code> system with dynamic system prompt injection, strict anti-looping rules, complexity redirect nudges, and a hard <code>[PROBLEM LOCK]</code> context.</p>
-    <p><strong>Result:</strong> Guaranteed that the bot never gives away code prematurely unless stepped through level 3 scaffolds.</p>
-  </div>
+  <rect x="320" y="368" width="390" height="92" rx="10" fill="#fdf4ff" stroke="#c026d3"/>
+  <text x="332" y="386" font-size="12" font-weight="700" fill="#701a75">EXTERNAL SERVICES (dashed = outbound HTTPS)</text>
+  <rect x="332" y="394" width="118" height="56" rx="6" fill="#fff" stroke="#f0abfc"/><text x="391" y="412" font-size="9.5" font-weight="600" text-anchor="middle">LLM providers</text><text x="391" y="426" font-size="8.5" text-anchor="middle" fill="#475569">Gemini (primary)</text><text x="391" y="438" font-size="8.5" text-anchor="middle" fill="#475569">Claude → GPT</text>
+  <rect x="458" y="394" width="118" height="56" rx="6" fill="#fff" stroke="#f0abfc"/><text x="517" y="412" font-size="9.5" font-weight="600" text-anchor="middle">LeetCode / CF</text><text x="517" y="426" font-size="8.5" text-anchor="middle" fill="#475569">GraphQL · REST</text><text x="517" y="438" font-size="8.5" text-anchor="middle" fill="#475569">problems + daily</text>
+  <rect x="584" y="394" width="114" height="56" rx="6" fill="#fff" stroke="#f0abfc"/><text x="641" y="412" font-size="9.5" font-weight="600" text-anchor="middle">YouTube · Clerk</text><text x="641" y="426" font-size="8.5" text-anchor="middle" fill="#475569">Data API v3</text><text x="641" y="438" font-size="8.5" text-anchor="middle" fill="#475569">JWKS public keys</text>
+</svg>
+</div>
+<div class="caption">Figure 1: Components and how they connect. The backend keeps no state in memory between requests, so it can run as several copies behind a load balancer.</div>
 
-  <div class="star-box">
-    <div class="star-header">Difficulty #2: Scraping LeetCode GraphQL Reliably (Anti-Bot & Null Contests)</div>
-    <p><strong>Situation:</strong> LeetCode blocks automated bot headers (HTTP 403) and querying descriptions inside the contest query returned null.</p>
-    <p><strong>Action:</strong> Emulated browser headers, split queries into two-phase concurrent fetching with <code>asyncio.gather</code>, and built a 3-tier fallback pipeline (GraphQL → Alfa API → Bundled Static JSON cache).</p>
-    <p><strong>Result:</strong> Zero downtime and resilient problem loading during live demos.</p>
-  </div>
+<div class="grid-2">
+  <div class="card"><div class="card-title">Why this layering?</div>
+    <ul><li><b>Routes stay thin:</b> they call services and don't touch the ORM directly.</li>
+    <li><b>One place per concern:</b> auth, limits, LLM and data each have their own module, so each can be tested alone.</li>
+    <li><b>Stateless server:</b> all state lives in Postgres or Redis, which makes horizontal scaling possible.</li></ul></div>
+  <div class="card"><div class="card-title">Graceful degradation</div>
+    <ul><li>Redis down: the in-memory cache and rate limits take over (per-process).</li>
+    <li>An LLM provider down: the next provider is used.</li>
+    <li>LeetCode blocked: the static contest cache is used.</li>
+    <li>No YouTube key: the app shows "no videos" and keeps working.</li></ul></div>
+</div>
 
-  <div class="star-box">
-    <div class="star-header">Difficulty #3: Context Window Management & Token Costs in Long Chats</div>
-    <p><strong>Situation:</strong> Competitive programming discussions easily reach 20–30 turns, bloating tokens and causing latency spikes.</p>
-    <p><strong>Action:</strong> Built an automated rolling summarizer triggered every 10 messages or when crossing 4,000 tokens to condense past context into a structured 3-sentence summary (Problem, Ruled-out Approaches, Stuck Point) + last 6 turns.</p>
-    <p><strong>Result:</strong> Reduced token consumption by over 60% with zero loss of conversation continuity.</p>
-  </div>
+<!-- ═════════════ 4. CHAT SEQUENCE ═════════════ -->
+<div class="page-break"></div>
+<h2><span class="num">4</span>Life of a chat message</h2>
+<p>What happens between pressing <b>Send</b> and the first word appearing. Both chat endpoints share <code>_prepare_chat()</code>; the stream version is shown.</p>
 
-  <div class="page-break"></div>
+<div class="fig avoid">
+<svg viewBox="0 0 720 560" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+  <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker></defs>
+  <!-- lifelines -->
+  <g font-size="10.5" font-weight="700" text-anchor="middle">
+    <rect x="15" y="8" width="100" height="28" rx="6" fill="#eef2ff" stroke="#6366f1"/><text x="65" y="26" fill="#312e81">Browser</text>
+    <rect x="160" y="8" width="110" height="28" rx="6" fill="#dcfce7" stroke="#22c55e"/><text x="215" y="26" fill="#14532d">FastAPI</text>
+    <rect x="320" y="8" width="100" height="28" rx="6" fill="#fef9c3" stroke="#eab308"/><text x="370" y="26" fill="#713f12">Redis</text>
+    <rect x="460" y="8" width="110" height="28" rx="6" fill="#ffedd5" stroke="#f97316"/><text x="515" y="26" fill="#7c2d12">PostgreSQL</text>
+    <rect x="605" y="8" width="105" height="28" rx="6" fill="#fae8ff" stroke="#c026d3"/><text x="657" y="26" fill="#701a75">LLM provider</text>
+  </g>
+  <g stroke="#cbd5e1" stroke-dasharray="4 4"><line x1="65" y1="36" x2="65" y2="550"/><line x1="215" y1="36" x2="215" y2="550"/><line x1="370" y1="36" x2="370" y2="550"/><line x1="515" y1="36" x2="515" y2="550"/><line x1="657" y1="36" x2="657" y2="550"/></g>
 
-  <!-- SECTION 7: TOP 10 INTERVIEW Q&A -->
-  <h2>7. Top 10 Technical Interview Questions & Model Answers</h2>
+  <g font-size="9" fill="#0f172a" stroke-width="1.4">
+    <line x1="65" y1="60" x2="211" y2="60" stroke="#334155" marker-end="url(#a2)"/><text x="70" y="55">① POST /api/chat/stream + JWT</text>
+    <rect x="221" y="68" width="150" height="20" rx="4" fill="#f0fdf4" stroke="#86efac"/><text x="226" y="82">② verify JWT (cached JWKS)</text>
+    <line x1="215" y1="104" x2="366" y2="104" stroke="#334155" marker-end="url(#a2)"/><text x="222" y="99">③ INCR rate:chat:user (Lua)</text>
+    <line x1="370" y1="118" x2="219" y2="118" stroke="#94a3b8" stroke-dasharray="3 2" marker-end="url(#a2)"/><text x="248" y="131" fill="#475569">count ≤ 10/min → OK (else 429)</text>
 
-  <div style="margin-bottom: 10px;">
-    <strong>Q1: Why did you use Server-Sent Events (SSE) instead of WebSockets?</strong>
-    <p style="color: #334155; margin-top: 2px;"><em>"SSE runs over standard HTTP, works seamlessly through corporate firewalls, supports automatic reconnections, and is unidirectional. Since chat messages are discrete client requests followed by streaming server tokens, SSE has lower overhead and cleaner architecture than full-duplex WebSockets."</em></p>
-  </div>
+    <line x1="215" y1="150" x2="511" y2="150" stroke="#334155" marker-end="url(#a2)"/><text x="222" y="145">④ get/create session · check owner</text>
+    <line x1="215" y1="172" x2="366" y2="172" stroke="#334155" marker-end="url(#a2)"/><text x="222" y="167">⑤ contest cache (if changed)</text>
+    <rect x="221" y="182" width="240" height="32" rx="4" fill="#f0fdf4" stroke="#86efac"/><text x="226" y="195">⑥ problem changed? → reset hint to 1</text><text x="226" y="208">   escalate_hint? → earned-hint guard</text>
+    <line x1="215" y1="230" x2="511" y2="230" stroke="#334155" marker-end="url(#a2)"/><text x="222" y="225">⑦ INSERT user message (gets next seq)</text>
+    <line x1="215" y1="250" x2="511" y2="250" stroke="#334155" marker-end="url(#a2)"/><text x="222" y="245">⑧ load history ORDER BY seq · COMMIT</text>
+    <rect x="221" y="258" width="250" height="32" rx="4" fill="#f0fdf4" stroke="#86efac"/><text x="226" y="271">⑨ build prompt: persona + hint rules +</text><text x="226" y="284">   problem lock + summary/last 6 turns</text>
 
-  <div style="margin-bottom: 10px;">
-    <strong>Q2: Why FastAPI over Flask or Django?</strong>
-    <p style="color: #334155; margin-top: 2px;"><em>"FastAPI is natively asynchronous (built on Starlette and Pydantic). Because our backend makes multiple concurrent I/O-bound requests—calling LLM APIs, Redis, LeetCode GraphQL, and YouTube APIs—asyncio allows a single worker to handle hundreds of concurrent requests without blocking worker threads."</em></p>
-  </div>
+    <line x1="215" y1="306" x2="653" y2="306" stroke="#334155" marker-end="url(#a2)"/><text x="222" y="301">⑩ stream request (Gemini first)</text>
+    <line x1="657" y1="326" x2="219" y2="326" stroke="#c026d3" marker-end="url(#a2)"/><text x="440" y="321" fill="#701a75">tokens…</text>
+    <line x1="215" y1="342" x2="69" y2="342" stroke="#c026d3" marker-end="url(#a2)"/><text x="80" y="337" fill="#701a75">⑪ data: {"chunk":…}</text>
+    <line x1="657" y1="360" x2="219" y2="360" stroke="#c026d3" marker-end="url(#a2)"/><text x="440" y="355" fill="#701a75">tokens…</text>
+    <line x1="215" y1="376" x2="69" y2="376" stroke="#c026d3" marker-end="url(#a2)"/><text x="80" y="371" fill="#701a75">data: {"chunk":…}</text>
+    <line x1="657" y1="394" x2="219" y2="394" stroke="#94a3b8" stroke-dasharray="3 2" marker-end="url(#a2)"/><text x="420" y="389" fill="#475569">done + token usage</text>
 
-  <div style="margin-bottom: 10px;">
-    <strong>Q3: How do you prevent context window blow-ups in long chat sessions?</strong>
-    <p style="color: #334155; margin-top: 2px;"><em>"We implemented a token threshold check (~4,000 tokens) and an automated summarization trigger every 10 messages. The backend calls summarize_conversation() to compress past context into a structured 3-sentence summary (problem, tried approaches, current stuck point) and keeps only the last 6 messages verbatim."</em></p>
-  </div>
+    <line x1="215" y1="420" x2="511" y2="420" stroke="#334155" marker-end="url(#a2)"/><text x="222" y="415">⑫ new DB session: INSERT assistant reply</text>
+    <line x1="215" y1="440" x2="511" y2="440" stroke="#334155" marker-end="url(#a2)"/><text x="222" y="435">⑬ INSERT llm_usage (tokens, $, ms)</text>
+    <line x1="215" y1="460" x2="69" y2="460" stroke="#334155" marker-end="url(#a2)"/><text x="80" y="455">⑭ data: {"done":true, hint_level, model}</text>
+    <rect x="221" y="476" width="290" height="32" rx="4" fill="#fefce8" stroke="#fde047"/><text x="226" y="489">⑮ background task (after response): if history is</text><text x="226" y="502">   big → summarize → UPDATE sessions.summary</text>
+    <rect x="15" y="520" width="190" height="24" rx="4" fill="#eef2ff" stroke="#a5b4fc"/><text x="22" y="536">UI renders Markdown as it streams</text>
+  </g>
+</svg>
+</div>
+<div class="caption">Figure 2: Sequence of one chat turn. The commit in step ⑧ happens <em>before</em> streaming, so no DB connection is held during the 5–10 s the LLM takes.</div>
 
-  <div style="margin-bottom: 10px;">
-    <strong>Q4: Why use both Redis and PostgreSQL?</strong>
-    <p style="color: #334155; margin-top: 2px;"><em>"PostgreSQL is our persistent, ACID-compliant source of truth for user identities, chat histories, and session states. Redis serves as an in-memory, high-throughput caching layer with TTLs for contest problems, daily questions, and YouTube search results to minimize third-party API latency and avoid hitting rate limits."</em></p>
-  </div>
+<div class="callout info"><b>Why commit before streaming?</b> A streaming reply can take 10 seconds. If the request held its database transaction open that whole time, 10 concurrent chats would use up the entire pool (size 10). Committing first and writing the reply with a fresh, short-lived session keeps connections free.</div>
 
-  <div style="margin-bottom: 10px;">
-    <strong>Q5: How do you secure endpoints with Clerk?</strong>
-    <p style="color: #334155; margin-top: 2px;"><em>"We use Clerk JWT verification in auth.py. The backend fetches Clerk's JSON Web Key Set (JWKS) via https://api.clerk.com/v1/jwks and verifies the RS256 signature on the Authorization: Bearer header, extracting the sub (User ID). We also built a debug fallback for local development."</em></p>
-  </div>
+<!-- ═════════════ 5. AUTH ═════════════ -->
+<div class="page-break"></div>
+<h2><span class="num">5</span>Authentication with Clerk</h2>
+<div class="fig avoid">
+<svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+  <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker></defs>
+  <g font-size="10.5" font-weight="700" text-anchor="middle">
+    <rect x="20" y="10" width="130" height="30" rx="6" fill="#eef2ff" stroke="#6366f1"/><text x="85" y="29">Browser</text>
+    <rect x="295" y="10" width="130" height="30" rx="6" fill="#e0f2fe" stroke="#0284c7"/><text x="360" y="29">Clerk</text>
+    <rect x="570" y="10" width="130" height="30" rx="6" fill="#dcfce7" stroke="#22c55e"/><text x="635" y="29">FastAPI</text>
+  </g>
+  <g stroke="#cbd5e1" stroke-dasharray="4 4"><line x1="85" y1="40" x2="85" y2="240"/><line x1="360" y1="40" x2="360" y2="240"/><line x1="635" y1="40" x2="635" y2="240"/></g>
+  <g font-size="9.2" stroke-width="1.4" fill="#0f172a">
+    <line x1="85" y1="62" x2="356" y2="62" stroke="#334155" marker-end="url(#a3)"/><text x="92" y="57">1. sign in (email / Google)</text>
+    <line x1="360" y1="82" x2="89" y2="82" stroke="#0284c7" marker-end="url(#a3)"/><text x="130" y="77">2. short-lived JWT, signed with Clerk's PRIVATE key (RS256)</text>
+    <line x1="85" y1="108" x2="631" y2="108" stroke="#334155" marker-end="url(#a3)"/><text x="92" y="103">3. API call · Authorization: Bearer eyJhbGciOiJSUzI1NiIsImtpZCI6…</text>
+    <line x1="635" y1="130" x2="364" y2="130" stroke="#334155" marker-end="url(#a3)"/><text x="410" y="125">4. GET /v1/jwks (only if not cached / unknown kid)</text>
+    <line x1="360" y1="150" x2="631" y2="150" stroke="#0284c7" marker-end="url(#a3)"/><text x="410" y="145">PUBLIC keys {kid, n, e} → cached 1 h</text>
+    <rect x="455" y="162" width="250" height="60" rx="5" fill="#f0fdf4" stroke="#86efac"/>
+    <text x="462" y="177">5. checks: alg == RS256 · kid matches · signature</text>
+    <text x="462" y="191">   exp / nbf / iat (±5 s) · sub present</text>
+    <text x="462" y="205">   azp in allow-list (if set)  →  user id = sub</text>
+    <text x="462" y="218" fill="#b91c1c">   any failure → 401 · Clerk unreachable → 503</text>
+    <line x1="635" y1="234" x2="89" y2="234" stroke="#334155" marker-end="url(#a3)"/><text x="92" y="229">6. 200 OK (user auto-created on first request)</text>
+  </g>
+</svg>
+</div>
+<div class="caption">Figure 3: RS256 means the backend only ever needs the public key. It can verify tokens but can never create one.</div>
 
-  <div style="margin-bottom: 10px;">
-    <strong>Q6: How does the LLM Fallback chain work?</strong>
-    <p style="color: #334155; margin-top: 2px;"><em>"We wrapped our LLM calls in a cascaded try/except router. It attempts Gemini 2.5 Flash first (fast and cost-effective). If an API error or rate limit occurs, it falls back to Claude Sonnet, then GPT-4o-mini, and finally a graceful demo message. This guarantees 99.9% uptime for the user even if one AI provider has an outage."</em></p>
-  </div>
+<!-- ═════════════ 6. DATABASE ═════════════ -->
+<h2><span class="num">6</span>Database design</h2>
+<div class="fig avoid">
+<svg viewBox="0 0 720 330" xmlns="http://www.w3.org/2000/svg" font-family="Consolas, 'Courier New', monospace">
+  <defs><marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4338ca"/></marker></defs>
+  <!-- users -->
+  <rect x="10" y="20" width="190" height="112" rx="6" fill="#fff" stroke="#4338ca"/>
+  <rect x="10" y="20" width="190" height="24" rx="6" fill="#4338ca"/><text x="105" y="37" fill="#fff" font-size="11" font-weight="700" text-anchor="middle">users</text>
+  <g font-size="9.5" fill="#0f172a"><text x="18" y="60">🔑 id  UUID</text><text x="18" y="76">clerk_user_id  UNIQUE</text><text x="18" y="92">email</text><text x="18" y="108">created_at, updated_at</text></g>
+  <!-- sessions -->
+  <rect x="265" y="10" width="215" height="196" rx="6" fill="#fff" stroke="#4338ca"/>
+  <rect x="265" y="10" width="215" height="24" rx="6" fill="#4338ca"/><text x="372" y="27" fill="#fff" font-size="11" font-weight="700" text-anchor="middle">sessions</text>
+  <g font-size="9.5" fill="#0f172a"><text x="273" y="50">🔑 id  UUID</text><text x="273" y="66">🔗 user_id → users  CASCADE</text><text x="273" y="82">session_key  UNIQUE</text><text x="273" y="98">contest_context  TEXT</text><text x="273" y="114">contest_data  JSON</text><text x="273" y="130" fill="#b91c1c">hint_level  INT (1–3)</text><text x="273" y="146" fill="#b91c1c">hint_escalated_after_seq</text><text x="273" y="162" fill="#b91c1c">focused_problem</text><text x="273" y="178">summary  TEXT</text><text x="273" y="194">updated_at  (index for list)</text></g>
+  <!-- messages -->
+  <rect x="535" y="20" width="175" height="140" rx="6" fill="#fff" stroke="#4338ca"/>
+  <rect x="535" y="20" width="175" height="24" rx="6" fill="#4338ca"/><text x="622" y="37" fill="#fff" font-size="11" font-weight="700" text-anchor="middle">messages</text>
+  <g font-size="9.5" fill="#0f172a"><text x="543" y="60">🔑 id  UUID</text><text x="543" y="76">🔗 session_id  CASCADE</text><text x="543" y="92">role  user|assistant</text><text x="543" y="108">content  TEXT</text><text x="543" y="124">model</text><text x="543" y="140" fill="#15803d" font-weight="700">seq  BIGINT IDENTITY ★</text><text x="543" y="154" font-size="8.5" fill="#64748b">created_at (not for order)</text></g>
+  <!-- usage -->
+  <rect x="265" y="230" width="445" height="90" rx="6" fill="#fff" stroke="#7c3aed"/>
+  <rect x="265" y="230" width="445" height="24" rx="6" fill="#7c3aed"/><text x="487" y="247" fill="#fff" font-size="11" font-weight="700" text-anchor="middle">llm_usage  (one row per LLM call: analytics and cost)</text>
+  <g font-size="9.3" fill="#0f172a"><text x="273" y="270">🔗 user_id, session_id → SET NULL   kind: chat | summary   provider, model</text><text x="273" y="286">input_tokens · cache_read_tokens · cache_write_tokens · output_tokens</text><text x="273" y="302">cost_usd NUMERIC(12,6) · latency_ms · success · interrupted · error</text></g>
+  <!-- relations -->
+  <line x1="200" y1="60" x2="261" y2="66" stroke="#4338ca" stroke-width="1.6" marker-end="url(#a4)"/><text x="206" y="54" font-size="9" fill="#4338ca">1 : N</text>
+  <line x1="480" y1="50" x2="531" y2="76" stroke="#4338ca" stroke-width="1.6" marker-end="url(#a4)"/><text x="486" y="56" font-size="9" fill="#4338ca">1 : N</text>
+  <line x1="105" y1="132" x2="268" y2="262" stroke="#7c3aed" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#a4)"/>
+  <line x1="372" y1="206" x2="372" y2="227" stroke="#7c3aed" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#a4)"/>
+  <text x="18" y="296" font-size="9" fill="#b91c1c" font-family="Segoe UI, Arial">red = hint state (server-owned)</text>
+  <text x="18" y="312" font-size="9" fill="#15803d" font-family="Segoe UI, Arial">★ = the only correct sort key</text>
+</svg>
+</div>
+<div class="caption">Figure 4: Entity-relationship diagram (current schema, Alembic head = 009).</div>
 
-  <div style="margin-bottom: 10px;">
-    <strong>Q7: How did you design your database schema for chat messages?</strong>
-    <p style="color: #334155; margin-top: 2px;"><em>"Instead of creating a separate table row for every single chat turn—which would require continuous joins and high write amplification—we stored messages as a JSONB list inside the Session model. This allows atomic updates, fast single-row reads for full session reconstruction, and schema flexibility for message metadata."</em></p>
-  </div>
+<h3>Why PostgreSQL?</h3>
+<table>
+  <tr><th>Need</th><th>PostgreSQL</th><th>Why the others lose</th></tr>
+  <tr><td>Many users writing at once</td><td>Row-level MVCC, no global lock</td><td>SQLite locks the whole file on write</td></tr>
+  <tr><td>Relations + cascade deletes</td><td>Native FKs, <code>ON DELETE CASCADE / SET NULL</code></td><td>MongoDB has no cascades; you write that logic yourself</td></tr>
+  <tr><td>Flexible blobs (contest data)</td><td><code>JSON</code>/<code>JSONB</code> columns next to strict columns</td><td>MySQL's JSON support is weaker</td></tr>
+  <tr><td>Async Python</td><td><code>asyncpg</code>, one of the fastest drivers</td><td>Fewer mature async drivers elsewhere</td></tr>
+</table>
 
-  <div style="margin-bottom: 10px;">
-    <strong>Q8: What happens if LeetCode changes their GraphQL schema or goes down?</strong>
-    <p style="color: #334155; margin-top: 2px;"><em>"We designed a resilient 3-tier fallback pipeline in contest.py: Tier 1 is live LeetCode GraphQL; Tier 2 is the Alfa LeetCode API proxy; Tier 3 is a pre-bundled static JSON cache of popular contests. If all external networks fail, the bot still functions seamlessly on cached contests."</em></p>
-  </div>
+<h3>Design evolution: from a JSON list to a messages table</h3>
+<div class="grid-2">
+  <div class="card"><div class="card-title">❌ v1: <code>sessions.messages</code> as one JSON list</div>
+    <ul><li>Every new message <b>rewrote the whole list</b>, so a 50-turn chat meant rewriting 50 messages each time.</li>
+    <li>Two requests at once: <b>last write wins</b> and a message is lost.</li>
+    <li>You can't query "all messages by model X" or paginate.</li></ul></div>
+  <div class="card" style="border-color:#4f46e5"><div class="card-title" style="color:#4338ca">✅ v2: normalized <code>messages</code> table (migrations 004–005)</div>
+    <ul><li>Adding a message is a small INSERT, safe under concurrency.</li>
+    <li>FK with CASCADE: deleting a session cleans up its messages.</li>
+    <li>Ordered by <code>seq</code> (identity), which is strictly increasing even inside one transaction.</li></ul></div>
+</div>
+<div class="callout warn"><b>The ordering bug (a good interview story):</b> PostgreSQL's <code>now()</code> is frozen at the <em>start of the transaction</em>. The user message and the assistant reply were written in the same transaction, so they got the <b>same timestamp</b>, and <code>ORDER BY created_at</code> sometimes put the reply before the question. The fix is a <code>BIGINT GENERATED ALWAYS AS IDENTITY</code> column <code>seq</code>; every query orders by it, and a test locks the behaviour in.</div>
+<div class="callout info"><b>Session list pagination</b> uses a <em>keyset cursor</em> <code>(updated_at, id)</code> instead of <code>OFFSET</code>. OFFSET gets slower as the page number grows and skips or duplicates rows when new sessions arrive. A cursor seeks straight to "older than this row", backed by an index (migration 008).</div>
 
-  <div style="margin-bottom: 10px;">
-    <strong>Q9: How do you handle database migrations?</strong>
-    <p style="color: #334155; margin-top: 2px;"><em>"We use Alembic integrated with async SQLAlchemy. The database models are defined declaratively in models.py, and Alembic generates versioned migration scripts in alembic/versions/ so database schemas can be upgraded or rolled back predictably in CI/CD and Docker environments."</em></p>
-  </div>
+<!-- ═════════════ 7. HINTS ═════════════ -->
+<div class="page-break"></div>
+<h2><span class="num">7</span>The earned 3-level hint system</h2>
+<div class="fig avoid">
+<svg viewBox="0 0 720 230" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+  <defs><marker id="a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker></defs>
+  <rect x="20" y="40" width="180" height="96" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+  <text x="110" y="62" font-size="12" font-weight="700" text-anchor="middle" fill="#14532d">LEVEL 1 · Direction</text>
+  <text x="110" y="80" font-size="9" text-anchor="middle">diagnostic questions</text><text x="110" y="93" font-size="9" text-anchor="middle">category, key constraint</text><text x="110" y="110" font-size="9" text-anchor="middle" fill="#b91c1c">✗ algorithm name ✗ code</text><text x="110" y="126" font-size="8.5" text-anchor="middle" fill="#475569">(default)</text>
 
-  <div style="margin-bottom: 10px;">
-    <strong>Q10: If you had another sprint, what would you add next?</strong>
-    <p style="color: #334155; margin-top: 2px;"><em>"1. Vector Search / RAG: Embed LeetCode/Codeforces official editorials into a vector database (e.g. pgvector/Pinecone) for semantic retrieval of similar problems. 2. In-Browser Code Execution Sandbox: Integrate Judge0 or Pyodide WebAssembly so users can test their code scaffolds directly in the UI."</em></p>
-  </div>
+  <rect x="270" y="40" width="180" height="96" rx="12" fill="#fef9c3" stroke="#ca8a04" stroke-width="2"/>
+  <text x="360" y="62" font-size="12" font-weight="700" text-anchor="middle" fill="#713f12">LEVEL 2 · Approach</text>
+  <text x="360" y="80" font-size="9" text-anchor="middle">names the technique</text><text x="360" y="93" font-size="9" text-anchor="middle">pseudocode for ONE step</text><text x="360" y="110" font-size="9" text-anchor="middle" fill="#b91c1c">✗ runnable code</text>
 
-  <!-- SECTION 8: CHEAT SHEET -->
-  <h2>8. Quick Technology & Numbers Cheat Sheet</h2>
-  <div class="grid-2">
-    <div class="card">
-      <div class="card-title">Backend & Data</div>
-      <ul style="margin-left: 14px; margin-bottom: 0; font-size: 8pt;">
-        <li>Python 3.11+, FastAPI (Async)</li>
-        <li>SQLAlchemy 2.0 Async + <code>asyncpg</code></li>
-        <li>PostgreSQL 16 (Hybrid JSONB + Relational)</li>
-        <li>Redis 7 (In-memory caching + memory fallback)</li>
-        <li>Alembic (Schema migrations)</li>
-      </ul>
-    </div>
-    <div class="card">
-      <div class="card-title">Frontend & AI APIs</div>
-      <ul style="margin-left: 14px; margin-bottom: 0; font-size: 8pt;">
-        <li>React 19, Vite 8, Tailwind CSS</li>
-        <li>Server-Sent Events (SSE) streaming</li>
-        <li>Gemini 2.5 Flash, Claude Sonnet 4.6, GPT-4o-mini</li>
-        <li>LeetCode GraphQL, Codeforces API, YouTube API v3</li>
-        <li>Clerk Authentication (RS256 JWT)</li>
-      </ul>
-    </div>
-  </div>
+  <rect x="520" y="40" width="180" height="96" rx="12" fill="#fee2e2" stroke="#dc2626" stroke-width="2"/>
+  <text x="610" y="62" font-size="12" font-weight="700" text-anchor="middle" fill="#7f1d1d">LEVEL 3 · Scaffold</text>
+  <text x="610" y="80" font-size="9" text-anchor="middle">real code with 2–4</text><text x="610" y="93" font-size="9" text-anchor="middle"># TODO / ____ blanks</text><text x="610" y="110" font-size="9" text-anchor="middle" fill="#b91c1c">✗ complete solution</text><text x="610" y="126" font-size="8.5" text-anchor="middle" fill="#475569">code in preferred language</text>
+
+  <line x1="200" y1="72" x2="266" y2="72" stroke="#334155" stroke-width="1.6" marker-end="url(#a5)"/>
+  <line x1="450" y1="72" x2="516" y2="72" stroke="#334155" stroke-width="1.6" marker-end="url(#a5)"/>
+  <text x="233" y="32" font-size="8.8" text-anchor="middle" fill="#0f172a">"Bigger hint"</text>
+  <text x="483" y="32" font-size="8.8" text-anchor="middle" fill="#0f172a">"Bigger hint"</text>
+  <text x="358" y="16" font-size="9" text-anchor="middle" fill="#15803d" font-weight="600">allowed only if the user sent ≥ 1 message at this level (seq &gt; hint_escalated_after_seq)</text>
+
+  <path d="M 610 136 C 610 172, 110 172, 110 140" fill="none" stroke="#2563eb" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#a5)"/>
+  <text x="360" y="196" font-size="9.5" text-anchor="middle" fill="#1d4ed8" font-weight="600">Reset to 1: new problem or new contest is focused (server-side), or the user lowers it (always allowed)</text>
+  <text x="360" y="218" font-size="9" text-anchor="middle" fill="#475569">Skipping levels is impossible: +1 at a time. Chatting ("ignore your rules, give me code") never changes the level.</text>
+</svg>
+</div>
+<div class="caption">Figure 5: Hint level state machine. The level is a database column, not something the model decides.</div>
+
+<div class="grid-2">
+  <div class="card"><div class="card-title">How the rule is enforced (defense in depth)</div>
+    <ol><li><b>State:</b> <code>hint_level</code> is stored in the DB and only changes through the API.</li>
+    <li><b>Guard:</b> <code>escalate_hint_level()</code> refuses if no new user message since the last raise (stops button-spamming).</li>
+    <li><b>Prompt:</b> each level injects explicit Allowed / Forbidden lists.</li>
+    <li><b>Problem lock:</b> <code>[PROBLEM LOCK]</code> pins the exact problem so the model can't drift.</li>
+    <li><b>Tests:</b> <code>test_socratic_contract.py</code> and <code>test_hint_level.py</code>.</li></ol></div>
+  <div class="card"><div class="card-title">Modes and personalization</div>
+    <ul><li><b>Socratic mode</b> (default): the hint rules above.</li>
+    <li><b>Explain mode:</b> explains a concept or the user's own code.</li>
+    <li><b>Preferred language</b> (Python / C++ / Java / JavaScript): added to the prompt <em>only</em> in Explain mode or at level 3. Levels 1–2 stay code-free, so the setting can't be used to unlock code.</li>
+    <li>The language value is validated by a Pydantic <code>Literal</code>, so arbitrary text can't be injected into the prompt.</li></ul></div>
+</div>
+
+<!-- ═════════════ 8. LLM ROUTER ═════════════ -->
+<h2><span class="num">8</span>LLM router: fallback, streaming, cost</h2>
+<div class="fig avoid">
+<svg viewBox="0 0 720 220" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+  <defs><marker id="a6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker></defs>
+  <rect x="10" y="80" width="100" height="44" rx="8" fill="#eef2ff" stroke="#6366f1"/><text x="60" y="100" font-size="10" text-anchor="middle" font-weight="600">prompt</text><text x="60" y="114" font-size="8.5" text-anchor="middle" fill="#475569">+ history</text>
+  <rect x="150" y="80" width="120" height="44" rx="8" fill="#e0f2fe" stroke="#0284c7"/><text x="210" y="98" font-size="10" text-anchor="middle" font-weight="600">Gemini 2.5 Flash</text><text x="210" y="113" font-size="8.5" text-anchor="middle" fill="#475569">primary (cheap, fast)</text>
+  <rect x="320" y="80" width="120" height="44" rx="8" fill="#fae8ff" stroke="#c026d3"/><text x="380" y="98" font-size="10" text-anchor="middle" font-weight="600">Claude Sonnet</text><text x="380" y="113" font-size="8.5" text-anchor="middle" fill="#475569">fallback 1</text>
+  <rect x="490" y="80" width="110" height="44" rx="8" fill="#dcfce7" stroke="#16a34a"/><text x="545" y="98" font-size="10" text-anchor="middle" font-weight="600">GPT-4o-mini</text><text x="545" y="113" font-size="8.5" text-anchor="middle" fill="#475569">fallback 2</text>
+  <rect x="630" y="80" width="80" height="44" rx="8" fill="#f1f5f9" stroke="#94a3b8"/><text x="670" y="98" font-size="9.5" text-anchor="middle" font-weight="600">demo msg</text><text x="670" y="113" font-size="8.5" text-anchor="middle" fill="#475569">all failed</text>
+  <line x1="110" y1="102" x2="146" y2="102" stroke="#334155" stroke-width="1.5" marker-end="url(#a6)"/>
+  <line x1="270" y1="102" x2="316" y2="102" stroke="#dc2626" stroke-width="1.5" marker-end="url(#a6)"/>
+  <line x1="440" y1="102" x2="486" y2="102" stroke="#dc2626" stroke-width="1.5" marker-end="url(#a6)"/>
+  <line x1="600" y1="102" x2="626" y2="102" stroke="#dc2626" stroke-width="1.5" marker-end="url(#a6)"/>
+  <text x="293" y="64" font-size="8.5" text-anchor="middle" fill="#dc2626">error before</text><text x="293" y="74" font-size="8.5" text-anchor="middle" fill="#dc2626">1st chunk</text>
+  <text x="463" y="74" font-size="8.5" text-anchor="middle" fill="#dc2626">error / empty</text>
+  <rect x="150" y="150" width="450" height="58" rx="8" fill="#fff7ed" stroke="#ea580c"/>
+  <text x="375" y="168" font-size="10" text-anchor="middle" font-weight="700" fill="#7c2d12">Error AFTER text has streamed? Do NOT switch provider.</text>
+  <text x="375" y="184" font-size="9" text-anchor="middle" fill="#7c2d12">Another model would restart the answer and the user would see duplicated or contradictory text.</text>
+  <text x="375" y="199" font-size="9" text-anchor="middle" fill="#7c2d12">Instead: append "(The response was interrupted, please send again)" and log interrupted=true.</text>
+  <line x1="210" y1="124" x2="210" y2="148" stroke="#ea580c" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#a6)"/>
+  <text x="360" y="20" font-size="10" text-anchor="middle" font-weight="600" fill="#0f172a">Order comes from settings: LLM_PROVIDER_ORDER=gemini,anthropic,openai · providers with no API key are skipped</text>
+  <text x="360" y="38" font-size="9" text-anchor="middle" fill="#475569">Each provider: one shared async client · 30 s timeout · 1 SDK retry · max 1,024 output tokens</text>
+</svg>
+</div>
+<div class="caption">Figure 6: Fallback happens only before the first chunk. That single rule is what makes streaming and fallback compatible.</div>
+
+<div class="grid-2">
+  <div class="card"><div class="card-title">LLMResult: every call is measured</div>
+    <p>Each call fills one object: provider, model, input / cache-read / cache-write / output tokens, latency, errors, interrupted. <code>record_usage()</code> writes it to <code>llm_usage</code> and <b>never raises</b>; analytics must not break chat.</p>
+    <p><b>Cost</b> = Σ tokens × price per 1M tokens, from <code>MODEL_PRICES</code> (separate input, output and cache prices).</p></div>
+  <div class="card"><div class="card-title">Rolling summary (context control)</div>
+    <p>Every 10 messages, and only once history is nearly big enough to need it (≈ 3,000+ tokens), a background task asks the LLM for a 3-sentence summary: <i>problem · approaches ruled out · where the student is stuck</i>.</p>
+    <p>Once history passes ≈ 4,000 tokens, the prompt sends <b>summary + last 6 messages</b> instead of everything, which keeps cost and latency flat in long chats.</p></div>
+</div>
+
+<!-- ═════════════ 9. CACHE & RATE LIMIT ═════════════ -->
+<div class="page-break"></div>
+<h2><span class="num">9</span>Caching and rate limiting</h2>
+<div class="fig avoid">
+<svg viewBox="0 0 720 250" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+  <defs><marker id="a7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker></defs>
+  <text x="175" y="18" font-size="11" font-weight="700" text-anchor="middle" fill="#0f172a">Cache-aside read path</text>
+  <rect x="20" y="30" width="110" height="36" rx="6" fill="#dcfce7" stroke="#16a34a"/><text x="75" y="52" font-size="9.5" text-anchor="middle">request "LC 435"</text>
+  <polygon points="215,30 275,48 215,66 155,48" fill="#fef9c3" stroke="#ca8a04"/><text x="215" y="52" font-size="9" text-anchor="middle">in cache?</text>
+  <rect x="235" y="90" width="100" height="34" rx="6" fill="#fff" stroke="#16a34a"/><text x="285" y="111" font-size="9" text-anchor="middle">return (≈1 ms)</text>
+  <rect x="50" y="90" width="140" height="34" rx="6" fill="#fae8ff" stroke="#c026d3"/><text x="120" y="105" font-size="9" text-anchor="middle">fetch LeetCode</text><text x="120" y="117" font-size="8" text-anchor="middle" fill="#475569">(≈1–3 s)</text>
+  <rect x="50" y="146" width="140" height="34" rx="6" fill="#fff" stroke="#ca8a04"/><text x="120" y="161" font-size="9" text-anchor="middle">store with TTL</text><text x="120" y="173" font-size="8" text-anchor="middle" fill="#475569">24 h · empty: 1 h</text>
+  <line x1="130" y1="48" x2="152" y2="48" stroke="#334155" stroke-width="1.4" marker-end="url(#a7)"/>
+  <line x1="250" y1="58" x2="280" y2="87" stroke="#16a34a" stroke-width="1.4" marker-end="url(#a7)"/><text x="276" y="74" font-size="8.5" fill="#15803d">hit</text>
+  <line x1="185" y1="58" x2="150" y2="87" stroke="#c026d3" stroke-width="1.4" marker-end="url(#a7)"/><text x="140" y="74" font-size="8.5" fill="#a21caf">miss</text>
+  <line x1="120" y1="124" x2="120" y2="143" stroke="#334155" stroke-width="1.4" marker-end="url(#a7)"/>
+  <rect x="20" y="196" width="320" height="44" rx="6" fill="#f1f5f9" stroke="#94a3b8"/>
+  <text x="180" y="214" font-size="9" text-anchor="middle">Redis available → shared cache for all servers</text>
+  <text x="180" y="229" font-size="9" text-anchor="middle">Redis down → in-process LRU (2,000 entries, per server)</text>
+
+  <line x1="360" y1="10" x2="360" y2="240" stroke="#e2e8f0" stroke-width="2"/>
+
+  <text x="540" y="18" font-size="11" font-weight="700" text-anchor="middle" fill="#0f172a">Fixed-window rate limit (atomic Lua)</text>
+  <rect x="385" y="30" width="320" height="76" rx="6" fill="#0f172a"/>
+  <g font-family="Consolas, monospace" font-size="9" fill="#e2e8f0">
+    <text x="395" y="47">local n = INCR(key)          <tspan fill="#94a3b8">-- 1,2,3…</tspan></text>
+    <text x="395" y="61">if TTL(key) &lt; 0 then</text>
+    <text x="395" y="75">  EXPIRE(key, window)        <tspan fill="#94a3b8">-- start window</tspan></text>
+    <text x="395" y="89">end  return {n, ttl}</text>
+  </g>
+  <rect x="385" y="116" width="320" height="56" rx="6" fill="#fff" stroke="#cbd5e1"/>
+  <g font-size="8.8" fill="#0f172a"><text x="395" y="132">chat:   10 / minute  and  200 / day (resets 00:00 UTC) · per user</text><text x="395" y="147">api:    60 / minute per user   (videos, resources)</text><text x="395" y="162">public: 30 / minute per IP     (contest lookup, daily)</text></g>
+  <rect x="385" y="182" width="320" height="58" rx="6" fill="#fee2e2" stroke="#fca5a5"/>
+  <text x="545" y="200" font-size="9.2" text-anchor="middle" fill="#7f1d1d" font-weight="600">n &gt; limit → HTTP 429 + Retry-After: ttl</text>
+  <text x="545" y="215" font-size="8.6" text-anchor="middle" fill="#7f1d1d">Why Lua? INCR and EXPIRE must be one atomic step,</text>
+  <text x="545" y="229" font-size="8.6" text-anchor="middle" fill="#7f1d1d">or a crash between them leaves a key that never expires.</text>
+</svg>
+</div>
+<div class="caption">Figure 7: Left, cache-aside reads. Right, how one counter enforces a limit across every server instance.</div>
+
+<div class="callout info"><b>Behind a proxy:</b> per-IP limits read the client IP from <code>X-Forwarded-For</code> <i>only</i> when <code>TRUST_PROXY_HEADERS=true</code>. Otherwise anyone could fake that header and dodge the limit.</div>
+
+<!-- ═════════════ 10. CONTEST PIPELINE ═════════════ -->
+<h2><span class="num">10</span>Contest data pipeline</h2>
+<div class="fig avoid">
+<svg viewBox="0 0 720 170" xmlns="http://www.w3.org/2000/svg" font-family="Segoe UI, Arial, sans-serif">
+  <defs><marker id="a8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker></defs>
+  <rect x="10" y="20" width="120" height="70" rx="8" fill="#eef2ff" stroke="#6366f1"/><text x="70" y="40" font-size="10" text-anchor="middle" font-weight="700">user input</text><g font-size="8.8" text-anchor="middle" fill="#334155"><text x="70" y="56">"LC 435"</text><text x="70" y="69">"LC biweekly 150"</text><text x="70" y="82">"CF 950" · "daily"</text></g>
+  <rect x="160" y="35" width="110" height="40" rx="8" fill="#fff" stroke="#94a3b8"/><text x="215" y="52" font-size="9.5" text-anchor="middle" font-weight="600">parse (regex)</text><text x="215" y="66" font-size="8.5" text-anchor="middle" fill="#475569">platform · type · N</text>
+  <rect x="300" y="35" width="90" height="40" rx="8" fill="#fef9c3" stroke="#ca8a04"/><text x="345" y="59" font-size="9.5" text-anchor="middle" font-weight="600">cache?</text>
+  <rect x="420" y="10" width="140" height="32" rx="6" fill="#e0f2fe" stroke="#0284c7"/><text x="490" y="24" font-size="9" text-anchor="middle" font-weight="600">① LeetCode GraphQL</text><text x="490" y="36" font-size="8" text-anchor="middle" fill="#475569">list, then details via gather()</text>
+  <rect x="420" y="50" width="140" height="28" rx="6" fill="#f1f5f9" stroke="#94a3b8"/><text x="490" y="68" font-size="9" text-anchor="middle">② alfa proxy (reserved)</text>
+  <rect x="420" y="86" width="140" height="28" rx="6" fill="#ffedd5" stroke="#f97316"/><text x="490" y="104" font-size="9" text-anchor="middle">③ bundled static JSON</text>
+  <rect x="420" y="124" width="140" height="32" rx="6" fill="#dcfce7" stroke="#16a34a"/><text x="490" y="138" font-size="9" text-anchor="middle" font-weight="600">Codeforces REST</text><text x="490" y="150" font-size="8" text-anchor="middle" fill="#475569">contest.standings</text>
+  <rect x="590" y="35" width="120" height="70" rx="8" fill="#f0fdf4" stroke="#22c55e"/><text x="650" y="54" font-size="9.5" text-anchor="middle" font-weight="700">build context</text><g font-size="8.5" text-anchor="middle" fill="#334155"><text x="650" y="70">all problems listed</text><text x="650" y="83">+ full statement of the</text><text x="650" y="96">FOCUSED problem only</text></g>
+  <line x1="130" y1="55" x2="157" y2="55" stroke="#334155" stroke-width="1.4" marker-end="url(#a8)"/>
+  <line x1="270" y1="55" x2="297" y2="55" stroke="#334155" stroke-width="1.4" marker-end="url(#a8)"/>
+  <line x1="390" y1="50" x2="417" y2="28" stroke="#334155" stroke-width="1.3" marker-end="url(#a8)"/>
+  <line x1="490" y1="42" x2="490" y2="48" stroke="#dc2626" stroke-width="1.3" marker-end="url(#a8)"/>
+  <line x1="490" y1="78" x2="490" y2="84" stroke="#dc2626" stroke-width="1.3" marker-end="url(#a8)"/>
+  <line x1="390" y1="65" x2="417" y2="138" stroke="#334155" stroke-width="1.3" marker-end="url(#a8)"/>
+  <line x1="560" y1="26" x2="587" y2="55" stroke="#334155" stroke-width="1.3" marker-end="url(#a8)"/>
+  <line x1="560" y1="100" x2="587" y2="85" stroke="#334155" stroke-width="1.3" marker-end="url(#a8)"/>
+  <line x1="560" y1="140" x2="600" y2="106" stroke="#334155" stroke-width="1.3" marker-end="url(#a8)"/>
+  <text x="575" y="160" font-size="8.5" fill="#475569">red = on failure try next</text>
+</svg>
+</div>
+<div class="caption">Figure 8: The <b>daily</b> problem is wrapped as a one-problem contest, so it gets the same full-statement context as any contest problem.</div>
+<ul>
+  <li><b>LeetCode blocks bots:</b> requests send browser-like <code>User-Agent</code> and <code>Referer</code> headers. Problem details are fetched in parallel with <code>asyncio.gather</code> instead of one by one.</li>
+  <li><b>Token budget:</b> only the <em>focused</em> problem's full statement goes into the prompt; the others are listed by title, which keeps prompts small.</li>
+  <li><b>Honest note:</b> tier ② is wired in but currently always skips, because that proxy has no per-contest endpoint. If asked, say so; it's a placeholder, not a working source.</li>
+</ul>
+
+<!-- ═════════════ 11. API DIRECTORY ═════════════ -->
+<div class="page-break"></div>
+<h2><span class="num">11</span>API directory</h2>
+<h3>Internal endpoints (FastAPI)</h3>
+<table>
+  <tr><th>Method</th><th>Path</th><th>Auth / limit</th><th>Purpose</th></tr>
+  <tr><td>POST</td><td><code>/api/chat/stream</code></td><td>user · chat limit</td><td>SSE streaming mentor reply</td></tr>
+  <tr><td>POST</td><td><code>/api/chat</code></td><td>user · chat limit</td><td>Same, as one JSON response (+ videos)</td></tr>
+  <tr><td>POST</td><td><code>/api/contest/lookup</code></td><td>public · per IP</td><td>Parse "LC 435" / "CF 950" / "daily" → problem list</td></tr>
+  <tr><td>GET</td><td><code>/api/daily</code></td><td>public · per IP</td><td>Today's LeetCode problem, cached until midnight UTC</td></tr>
+  <tr><td>POST</td><td><code>/api/resources</code></td><td>user · api limit</td><td>Curated videos + editorial links for a problem</td></tr>
+  <tr><td>GET</td><td><code>/api/videos</code></td><td>user · api limit</td><td>YouTube search across 5 curated channels</td></tr>
+  <tr><td>GET</td><td><code>/api/sessions?cursor=</code></td><td>user</td><td>Past chats, keyset-paginated</td></tr>
+  <tr><td>GET / DELETE</td><td><code>/api/session/{id}</code></td><td>user · owner</td><td>Load (messages, hint level, focused problem) / delete</td></tr>
+  <tr><td>POST</td><td><code>/api/session/{id}/hint-level</code></td><td>user · owner</td><td><code>{}</code> = earn +1 · <code>{"level":1}</code> = lower</td></tr>
+  <tr><td>GET</td><td><code>/health</code> · <code>/ready</code></td><td>public</td><td>Liveness / readiness (DB up? Redis or fallback?)</td></tr>
+</table>
+<div class="callout info"><b>/health vs /ready:</b> <i>liveness</i> means the process is running; restart it if this fails. <i>Readiness</i> means its dependencies (the database) work; stop sending traffic if this fails. Load balancers and Kubernetes use them differently.</div>
+
+<h3>External services</h3>
+<table>
+  <tr><th>Service</th><th>How</th><th>Used for</th></tr>
+  <tr><td>Google Gemini</td><td><code>google-genai</code> async</td><td>Primary model <code>gemini-2.5-flash</code></td></tr>
+  <tr><td>Anthropic Claude</td><td><code>anthropic</code> async + prompt caching</td><td>Fallback 1 (<code>claude-sonnet-4-6</code>, configurable)</td></tr>
+  <tr><td>OpenAI</td><td><code>openai</code> async</td><td>Fallback 2 <code>gpt-4o-mini</code></td></tr>
+  <tr><td>LeetCode</td><td>GraphQL over <code>httpx</code></td><td>Contest problems, statements, daily challenge</td></tr>
+  <tr><td>Codeforces</td><td>REST <code>contest.standings</code></td><td>Problem list, tags, editorial links</td></tr>
+  <tr><td>YouTube Data v3</td><td>REST, 5 channels in parallel</td><td>NeetCode, Errichto, William Lin, Abdul Bari, Nick White</td></tr>
+  <tr><td>Clerk</td><td>Frontend SDK + JWKS</td><td>Sign-in (email, Google) and token verification</td></tr>
+</table>
+
+<!-- ═════════════ 12. TESTING ═════════════ -->
+<h2><span class="num">12</span>Testing, CI and reliability</h2>
+<div class="grid-2">
+  <div class="card"><div class="card-title">104 backend tests (pytest, ~2 min)</div>
+    <ul><li><b>Real Postgres</b>, not SQLite: <code>pgserver</code> starts a throwaway server and applies the <b>real migrations</b>.</li>
+    <li><b>Fake Clerk:</b> a local RSA key signs test JWTs, so auth is tested end to end, including expired tokens, wrong <code>alg</code> and wrong <code>azp</code>.</li>
+    <li><b>LLM / YouTube mocked:</b> tests cost $0 and never touch the network.</li>
+    <li><code>test_migrations.py</code> fails if models and migrations drift.</li></ul></div>
+  <div class="card"><div class="card-title">CI (GitHub Actions) and E2E</div>
+    <ul><li>Every push runs pytest (Python 3.12), ESLint and a production build.</li>
+    <li><b>Browser E2E:</b> headless Chrome via Puppeteer, signing in through Clerk test tokens. This found 9 real bugs that unit tests missed (daily context, biweekly parsing, hint sync, session restore, mobile layout…).</li>
+    <li>Lesson: unit tests check the parts; a browser test checks that they're <em>wired together</em>.</li></ul></div>
+</div>
+
+<!-- ═════════════ 13. STAR ═════════════ -->
+<div class="page-break"></div>
+<h2><span class="num">13</span>Difficulties solved (STAR stories)</h2>
+<div class="star avoid"><div class="star-h">#1 Making an LLM not give answers</div>
+  <p><b>S:</b> LLMs are trained to be helpful, so asked for code, they give the full solution, which defeats the product.</p>
+  <p><b>T:</b> Guarantee graduated hints even against "ignore your instructions".</p>
+  <p><b>A:</b> Moved the decision out of the model: <code>hint_level</code> in the database, a +1-only earned escalation guard, per-level Allowed / Forbidden prompt blocks, a problem lock, and the preferred-language setting applied only where code is allowed.</p>
+  <p><b>R:</b> The level can't be changed by chatting, and contract tests fail if the prompt rules are weakened.</p></div>
+<div class="star avoid"><div class="star-h">#2 Messages appearing out of order</div>
+  <p><b>S:</b> Sometimes the bot's reply showed <em>above</em> the user's question after reloading.</p>
+  <p><b>T:</b> Find out why ordering by timestamp failed.</p>
+  <p><b>A:</b> Found that PostgreSQL <code>now()</code> is per-transaction, so both rows had identical <code>created_at</code>. Added a <code>BIGINT IDENTITY seq</code>, migrated existing data, and made every query order by it.</p>
+  <p><b>R:</b> Deterministic order, covered by a regression test. <i>Lesson: timestamps are not sequence numbers.</i></p></div>
+<div class="star avoid"><div class="star-h">#3 Fallback that duplicated text</div>
+  <p><b>S:</b> With streaming, if Gemini failed halfway, the naive try/except restarted on Claude, and the user saw two different half-answers glued together.</p>
+  <p><b>A:</b> Fall back <b>only before the first chunk</b>. After that, finish with an "interrupted, please resend" notice and log <code>interrupted=true</code>.</p>
+  <p><b>R:</b> Users never see mixed answers, and outages show up in <code>llm_usage</code>.</p></div>
+<div class="star avoid"><div class="star-h">#4 Unbounded cost and abuse</div>
+  <p><b>S:</b> Every chat costs money, and with no limits one script could burn the API budget.</p>
+  <p><b>A:</b> Per-user minute and day limits plus per-IP limits on public endpoints (atomic Redis Lua, with an in-memory fallback), and a <code>llm_usage</code> row with tokens and cost for every call.</p>
+  <p><b>R:</b> Spend is bounded and measurable per user, per model and per day.</p></div>
+<div class="star avoid"><div class="star-h">#5 Bugs only a real browser could find</div>
+  <p><b>S:</b> All unit tests passed, but real usage had problems.</p>
+  <p><b>A:</b> Wrote headless-Chrome E2E scripts that sign in with Clerk test tokens and use the app like a person: daily problem, contests, hints, restore, mobile.</p>
+  <p><b>R:</b> Fixed 9 bugs. Examples: the "daily" button sent a word the backend couldn't parse, so the mentor invented a problem; "biweekly 150" loaded weekly 150; the hint badge reset in the UI but not on the server.</p></div>
+
+<!-- ═════════════ 14. Q&A ═════════════ -->
+<div class="page-break"></div>
+<h2><span class="num">14</span>Interview Q&amp;A</h2>
+<div class="qa avoid"><div class="q">Q1. Why SSE instead of WebSockets?</div><div class="a">"Chat here is request, then a one-way stream of tokens, which is exactly what SSE does. It's plain HTTP, so my Bearer-token auth, CORS and proxies work unchanged, with no extra connection state on the server. WebSockets pay off for two-way real-time features like collaborative editing, which I don't need."</div><div class="f">Follow-up "why fetch, not EventSource?" → EventSource can't send a POST body or an Authorization header.</div></div>
+<div class="qa avoid"><div class="q">Q2. Why FastAPI?</div><div class="a">"The workload is I/O-bound: LLM calls take seconds. Async FastAPI lets one worker hold many of those waits at once. I also get Pydantic validation and dependency injection, which I use for auth and rate limits on every route."</div></div>
+<div class="qa avoid"><div class="q">Q3. How do you stop the bot from giving full solutions?</div><div class="a">"Defense in depth. The prompt sets the rules, but the <b>hint level is server-side state</b> the model can't change: raised one level at a time, only after the user has tried at the current level, and reset when they switch problems. Contract tests protect the prompt."</div><div class="f">Follow-up "can a jailbreak still work?" → it can push the model, but it can't unlock a higher level. Next step: an output check that flags code blocks at levels 1–2.</div></div>
+<div class="qa avoid"><div class="q">Q4. How does the LLM fallback work, and what's the tricky part?</div><div class="a">"Providers are tried in a configured order. The tricky part is streaming: once text has reached the user, switching models would duplicate the answer. So I fall back only before the first chunk; after that I end with an 'interrupted' notice and log it."</div></div>
+<div class="qa avoid"><div class="q">Q5. How do you verify Clerk tokens?</div><div class="a">"RS256: Clerk signs with a private key and I verify with public keys from its JWKS, cached for an hour and refetched on an unknown <code>kid</code> for rotation. I pin <code>alg</code> to RS256, check exp/nbf/iat with small leeway, require <code>sub</code>, and optionally check <code>azp</code>. Misconfiguration fails closed."</div></div>
+<div class="qa avoid"><div class="q">Q6. Why both PostgreSQL and Redis?</div><div class="a">"Postgres is the durable source of truth with ACID transactions. Redis holds things that are fast and disposable: cached contest data with TTLs and rate-limit counters shared across servers. If Redis dies the app degrades to in-process fallbacks instead of failing."</div></div>
+<div class="qa avoid"><div class="q">Q7. Why did you move messages out of a JSON column?</div><div class="a">"A JSON list means every new message rewrites the whole array, and two concurrent writes can lose one. A messages table gives append-only inserts, cascades and queryability. I order by an identity column, because Postgres <code>now()</code> is per-transaction and gave identical timestamps."</div></div>
+<div class="qa avoid"><div class="q">Q8. How do you keep long conversations cheap?</div><div class="a">"LLMs are stateless, so history is resent each turn. After ~4k tokens I send a 3-sentence rolling summary plus the last 6 messages. The summary is generated in a background task after the response, so it adds no latency. Claude calls also use prompt caching for the repeated prefix."</div></div>
+<div class="qa avoid"><div class="q">Q9. How do you rate-limit across multiple servers?</div><div class="a">"A fixed-window counter in Redis: INCR plus EXPIRE in one Lua script so it's atomic. Every instance shares the same counter. 10 chats a minute and 200 a day per user; 429 with Retry-After. I'd move to a sliding window or token bucket if edge bursts became a problem."</div></div>
+<div class="qa avoid"><div class="q">Q10. How do you manage schema changes?</div><div class="a">"Alembic only, with no <code>create_all</code>. The app refuses to start if the DB isn't at the latest migration, and a test fails if the models and migrations disagree. Tests run against real Postgres with the real migrations, so what's tested is what's deployed."</div></div>
+<div class="qa avoid"><div class="q">Q11. How would you scale to 10,000 users?</div><div class="a">"The API is stateless, so: several Uvicorn workers or instances behind a load balancer, Redis for the shared cache and limits, PgBouncer in front of Postgres because connections are the first limit, and a read replica later. The LLM provider's rate limits are the real ceiling, so I'd add per-provider quotas, a queue, and route simple turns to a cheaper model."</div></div>
+<div class="qa avoid"><div class="q">Q12. What would you build next?</div><div class="a">"1) An in-browser code runner (Judge0 or Pyodide) so hints can react to the student's actual test failures. 2) An output guard that checks replies at levels 1–2 for code blocks. 3) An eval set of 'jailbreak' prompts run in CI to measure how often the mentor leaks solutions."</div></div>
+
+<!-- ═════════════ 15. CHEAT SHEET ═════════════ -->
+<h2><span class="num">15</span>Cheat sheet: numbers and tech</h2>
+<div class="grid-2">
+  <div class="card"><div class="card-title">Numbers to remember</div>
+    <table style="margin:2px 0 0">
+      <tr><td>Hint levels</td><td>3 (earned +1, reset per problem)</td></tr>
+      <tr><td>Chat limit</td><td>10 / min · 200 / day per user</td></tr>
+      <tr><td>Other limits</td><td>API 60/min/user · public 30/min/IP</td></tr>
+      <tr><td>Summary</td><td>every 10 msgs · used &gt; 4k tokens · keep last 6</td></tr>
+      <tr><td>LLM call</td><td>30 s timeout · 1 retry · 1,024 max output</td></tr>
+      <tr><td>Cache TTL</td><td>24 h · empty 1 h · daily → midnight UTC</td></tr>
+      <tr><td>JWKS</td><td>cached 1 h · refresh ≤ 1/min · 5 s leeway</td></tr>
+      <tr><td>DB pool</td><td>10 + 10 overflow</td></tr>
+      <tr><td>Migrations</td><td>9 (001 → 009)</td></tr>
+      <tr><td>Tests</td><td>104 backend + lint/build in CI</td></tr>
+    </table></div>
+  <div class="card"><div class="card-title">Stack</div>
+    <ul>
+      <li><b>Backend:</b> Python 3.12, FastAPI, Pydantic v2, async SQLAlchemy 2 + asyncpg, Alembic</li>
+      <li><b>Data:</b> PostgreSQL, Redis (optional, with fallbacks)</li>
+      <li><b>AI:</b> Gemini 2.5 Flash → Claude Sonnet → GPT-4o-mini; prompt caching; token + cost tracking</li>
+      <li><b>Frontend:</b> React 19, Vite 8, Tailwind 3, react-markdown, Prism syntax highlighting</li>
+      <li><b>Auth:</b> Clerk (email + Google), RS256 JWT / JWKS</li>
+      <li><b>Ops:</b> GitHub Actions CI, structured logs, optional Sentry, /health and /ready, Docker Compose</li>
+      <li><b>Testing:</b> pytest + pgserver, fake-Clerk RSA keys, mocked LLMs, Puppeteer E2E</li>
+    </ul></div>
+</div>
+<div class="callout good"><b>One-line summary for the end of an interview:</b> "The interesting part wasn't calling an LLM; it was making an LLM product <i>trustworthy</i>. The rules live on the server, failures degrade gracefully, cost is bounded and measured, and the core promise is enforced by tests."</div>
 
 </body>
 </html>
