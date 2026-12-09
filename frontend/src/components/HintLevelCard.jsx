@@ -8,7 +8,9 @@ const HINT_STYLES = {
   3: { bg: 'bg-red-900/40', border: 'border-red-700/50', text: 'text-red-400', label: 'Partial code scaffold' },
 }
 
-export default function HintLevelCard({ hintLevel, onEscalate }) {
+// `busy`: a reply is in flight. Escalating then would race it: the reply's
+// final chunk carries the level it was generated at and would overwrite the badge.
+export default function HintLevelCard({ hintLevel, onEscalate, busy = false }) {
   const style = HINT_STYLES[hintLevel] || HINT_STYLES[1]
   return (
     <div className={`mt-3 px-3 py-2.5 rounded-xl border ${style.bg} ${style.border}`}>
@@ -20,10 +22,12 @@ export default function HintLevelCard({ hintLevel, onEscalate }) {
       {hintLevel < MAX_HINT_LEVEL ? (
         <button
           onClick={onEscalate}
-          className="w-full flex items-center justify-center gap-1.5 text-xs py-1.5 rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
+          disabled={busy}
+          title={busy ? 'Wait for the mentor to finish replying' : undefined}
+          className="w-full flex items-center justify-center gap-1.5 text-xs py-1.5 rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-accent transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
         >
           <ChevronUp size={12} />
-          I'm really stuck — give more
+          {busy ? 'Mentor is replying…' : "I'm really stuck — give more"}
         </button>
       ) : (
         <p className="text-xs text-muted-foreground text-center">Max hints unlocked</p>

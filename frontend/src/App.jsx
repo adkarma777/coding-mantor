@@ -13,7 +13,7 @@ import HintLevelCard, { MAX_HINT_LEVEL } from './components/HintLevelCard'
 import SessionList from './components/SessionList'
 import TypingIndicator from './components/TypingIndicator'
 import ChatInput from './components/ChatInput'
-import { sendMessageStream, lookupContest, clearSession, setAuthToken, getSession, escalateHintLevel, resetHintLevel } from './api/client'
+import { sendMessageStream, lookupContest, clearSession, setAuthToken, setTokenProvider, getSession, escalateHintLevel, resetHintLevel } from './api/client'
 import { useAuthContext } from './auth/AuthProvider'
 import { useSessions } from './hooks/useSessions'
 import { useProblemVideos } from './hooks/useProblemVideos'
@@ -57,6 +57,7 @@ export default function App() {
   }
 
   useEffect(() => {
+    setTokenProvider(isSignedIn ? getToken : null)
     if (isSignedIn) {
       getToken().then(token => {
         setAuthToken(token)
@@ -101,6 +102,7 @@ export default function App() {
   }
 
   const handleEscalateHint = async () => {
+    if (loading || streaming) return
     if (hintLevel >= MAX_HINT_LEVEL) {
       toast('Already at max hint level (3)', { icon: '⚠️' })
       return
@@ -374,7 +376,7 @@ export default function App() {
               {selectedProblem && (
                 <>
                   <ProblemResources problem={selectedProblem} videos={videos} videosLoading={videosLoading} />
-                  <HintLevelCard hintLevel={hintLevel} onEscalate={handleEscalateHint} />
+                  <HintLevelCard hintLevel={hintLevel} onEscalate={handleEscalateHint} busy={loading || streaming} />
                 </>
               )}
 

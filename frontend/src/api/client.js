@@ -14,13 +14,40 @@ export const setAuthToken = (token) => {
   }
 }
 
+// Clerk session tokens live ~60 s, so a header saved before a long streamed
+// reply can be expired by the time the next call goes out. With a provider set
+// (Clerk's getToken, which caches and refreshes), every request asks for a
+// current token instead.
+let tokenProvider = null
+export const setTokenProvider = (fn) => { tokenProvider = fn }
+
+const currentToken = async () => {
+  if (!tokenProvider) return null
+  try {
+    return await tokenProvider()
+  } catch {
+    return null
+  }
+}
+
+api.interceptors.request.use(async (config) => {
+  const token = await currentToken()
+  if (token) {
+    setAuthToken(token)
+    config.headers.Authorization = `Bearer ${token}`
+  }
+  return config
+})
+
 export const lookupContest = (input) =>
   api.post('/api/contest/lookup', { input }).then(r => r.data)
 
 export const sendMessage = (payload) =>
   api.post('/api/chat', payload).then(r => r.data)
 
-export const sendMessageStream = (payload, onChunk) => {
+export const sendMessageStream = async (payload, onChunk) => {
+  const fresh = await currentToken()
+  if (fresh) setAuthToken(fresh)
   const token = api.defaults.headers.common['Authorization']
   return fetch(`${API_URL}/api/chat/stream`, {
     method: 'POST',
