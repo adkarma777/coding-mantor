@@ -1,14 +1,16 @@
-fastapi
-uvicorn[standard]
-httpx
-python-dotenv
-anthropic
-openai
-pydantic-settings
-sqlalchemy[asyncio]
-asyncpg
-redis
-alembic
-python-jose[cryptography]
-google-genai
-sentry-sdk[fastapi]
+# Pinned to the versions the test suite passes against. Upgrade deliberately
+# (e.g. anthropic 2.x switched to httpx2 and rejects our httpx.AsyncClient).
+fastapi==0.141.1
+uvicorn[standard]==0.52.4
+httpx==0.28.1
+python-dotenv==1.2.3
+anthropic==0.125.0
+openai==3.3.1
+pydantic-settings==2.15.0
+sqlalchemy[asyncio]==2.0.52
+asyncpg==0.31.0
+redis==8.1.0
+alembic==1.19.1
+python-jose[cryptography]==3.5.0
+google-genai==2.19.0
+sentry-sdk[fastapi]==2.75.0

@@ -1,5 +1,5 @@
 -r requirements.txt
-pytest>=8
-pytest-asyncio>=0.23
+pytest==9.2.0
+pytest-asyncio==1.5.0
 # Embedded PostgreSQL binaries: local dev DB + test DB without Docker/admin rights
-pgserver>=0.1.4
+pgserver==0.1.4
