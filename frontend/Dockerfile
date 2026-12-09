@@ -4,7 +4,7 @@
 #     --build-arg VITE_CLERK_PUBLISHABLE_KEY=pk_live_... ./frontend
 # VITE_* values are compiled into the JS bundle — only put public values here.
 
-FROM node:20-alpine AS build
+FROM node:22-alpine AS build
 WORKDIR /app
 # puppeteer is only used by the local PDF scripts; skip its ~170MB Chromium.
 ENV PUPPETEER_SKIP_DOWNLOAD=1
