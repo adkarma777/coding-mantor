@@ -55,6 +55,16 @@ def test_daily_problem_reaches_the_mentor(client, fake_llm, contests):
     assert kw["focused_problem"] == "Q1: Daily Thing"
 
 
+def test_lookup_accepts_daily(client, fake_llm, contests):
+    """Regression: 'Start with mentor' leaves 'daily' in the contest box, and
+    searching it returned 'Could not parse contest'."""
+    r = client.post("/api/contest/lookup", json={"input": "daily"})
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["contest"] == "Daily Challenge"
+    assert [p["title"] for p in data["problems"]] == ["Daily Thing"]
+
+
 def test_biweekly_is_not_fetched_as_weekly(client, fake_llm, contests):
     r = client.post("/api/contest/lookup", json={"input": "LC biweekly 150"})
     assert r.status_code == 200

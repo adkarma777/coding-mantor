@@ -119,6 +119,14 @@ async def ready():
 
 @app.post("/api/contest/lookup", response_model=ContestResponse)
 async def contest_lookup(req: ContestLookupRequest, _: None = Depends(public_rate_limit)):
+    # "Start with mentor" on the daily card puts "daily" in the contest box, so
+    # searching it again must work too.
+    if req.input.strip().lower() == DAILY_CONTEST_INPUT:
+        data = await resolve_contest_input(req.input)
+        if data is None:
+            raise HTTPException(404, "Could not load today's daily problem")
+        return data
+
     parsed = parse_contest_input(req.input)
     if not parsed:
         raise HTTPException(400, "Could not parse contest. Try 'LC weekly 435' or 'CF 950'")
