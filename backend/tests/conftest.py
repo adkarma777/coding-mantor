@@ -21,9 +21,11 @@ def _start_postgres() -> tuple[object, str]:
     pgdata = Path(tempfile.mkdtemp(prefix="cm_test_pg_"))
     srv = pgserver.get_server(pgdata, cleanup_mode="delete")
     srv.psql("CREATE DATABASE cm_test;")
-    uri = srv.get_uri()  # postgresql://postgres:@127.0.0.1:PORT/postgres
-    hostport = uri.split("@", 1)[1].rsplit("/", 1)[0]
-    return srv, f"postgresql+asyncpg://postgres@{hostport}/cm_test"
+    from sqlalchemy.engine import make_url
+    # Windows: postgresql://postgres:@127.0.0.1:PORT/postgres
+    # Linux/macOS: postgresql://postgres:@/postgres?host=/path/to/socket-dir
+    url = make_url(srv.get_uri()).set(drivername="postgresql+asyncpg", database="cm_test")
+    return srv, url.render_as_string(hide_password=False)
 
 
 _PG_SERVER, _DB_URL = _start_postgres()
